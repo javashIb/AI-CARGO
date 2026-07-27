@@ -25,9 +25,9 @@ from app.matching.geo import (
 )
 from app.matching.scoring import (
     empty_km_eliminated,
-    score_cargo_affinity,
-    score_capacity_fit,
     score_candidate,
+    score_capacity_fit,
+    score_cargo_affinity,
     score_price_fit,
     score_proximity,
     score_reliability,
@@ -223,10 +223,11 @@ class TestCapacityFit:
         assert full > sparse
 
     def test_binding_dimension_wins(self) -> None:
-        # Light but bulky: volume binds, not weight.
+        # Light but bulky: volume binds, not weight. The raw dict rounds to 4dp
+        # for display, so compare the score against the exact ratio.
         score, raw = score_capacity_fit(4_000, 85.0, 40_000, 86.0)
         assert raw["by_volume"] > raw["by_weight"]
-        assert score == pytest.approx(raw["by_volume"], abs=1e-9)
+        assert score == pytest.approx(85.0 / 86.0)
 
     def test_is_capped_at_one_even_if_overfilled(self) -> None:
         assert score_capacity_fit(50_000, 200.0, 20_000, 80.0)[0] == 1.0

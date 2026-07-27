@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from geoalchemy2 import Geography
 from sqlalchemy import (
@@ -25,9 +26,6 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAtMixin, UUIDMixin
 from app.models.enums import TripStatus, pg_enum
-
-if TYPE_CHECKING:
-    import uuid
 
 
 class Trip(UUIDMixin, CreatedAtMixin, Base):

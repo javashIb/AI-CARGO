@@ -172,7 +172,8 @@ def optimize_fleet(
     result.solve_ms = (time.perf_counter() - started) * 1000.0
 
     logger.info(
-        "layer3 loads=%d vehicles=%d pairs=%d greedy=%.1fkm optimized=%.1fkm delta=%.1f%% in %.1fms",
+        "layer3 loads=%d vehicles=%d pairs=%d "
+        "greedy=%.1fkm optimized=%.1fkm delta=%.1f%% in %.1fms",
         len(loads), len(vehicles), len(scores),
         greedy_empty_km, optimized_empty_km, result.improvement_pct, result.solve_ms,
     )

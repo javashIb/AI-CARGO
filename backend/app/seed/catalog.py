@@ -68,7 +68,10 @@ VEHICLE_SPECS: tuple[VehicleSpec, ...] = (
         VehicleType.REEFER,
         capacity_kg=(8_000, 22_000),
         volume_m3=(45.0, 86.0),
-        models=("Mercedes Actros 1845", "Volvo FH 500 Reefer", "Schmitz SKO 24", "Isuzu Elf Reefer"),
+        models=(
+            "Mercedes Actros 1845", "Volvo FH 500 Reefer",
+            "Schmitz SKO 24", "Isuzu Elf Reefer",
+        ),
         fuel_l_per_100km=(32.0, 41.0),
         temp_range=(-22, 12),
     ),
