@@ -20,9 +20,9 @@ import { CITIES, CORRIDORS, PRIMARY_CITIES, projectCities } from "@/lib/geo-uz";
  */
 
 const PARTICLES_PER_CORRIDOR = 9;
-const CITY_COLOR = new THREE.Color("#e4e4e7"); // zinc-200
-const LANE_COLOR = new THREE.Color("#27272a"); // zinc-800
-const LANE_PRIMARY = new THREE.Color("#3f3f46"); // zinc-700
+const CITY_COLOR = new THREE.Color("#fafafa"); // zinc-50
+const LANE_COLOR = new THREE.Color("#3f3f46"); // zinc-700 — secondary lanes
+const LANE_PRIMARY = new THREE.Color("#71717a"); // zinc-500 — main corridors
 const EMPTY_COLOR = new THREE.Color("#f87171"); // red-400 — wasted kilometres
 const LOADED_COLOR = new THREE.Color("#34d399"); // emerald-400 — earning
 
@@ -95,7 +95,7 @@ export function CorridorCanvas({
     );
     camera.position.z = 10;
 
-    const projected = projectCities(2.0, 1.05);
+    const projected = projectCities(1.75, 0.95);
 
     // --- cities -------------------------------------------------------------
     const cityNames = Object.keys(CITIES);
@@ -115,11 +115,14 @@ export function CorridorCanvas({
 
     const dot = makeDotTexture();
     const cityMaterial = new THREE.PointsMaterial({
-      size: 0.038,
+      // Pixel-sized, not world-sized: under an orthographic camera the default
+      // sizeAttenuation divides by view depth and collapses points to nothing.
+      size: 9,
+      sizeAttenuation: false,
       map: dot,
       color: CITY_COLOR,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.9,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
@@ -181,11 +184,12 @@ export function CorridorCanvas({
     truckGeometry.setAttribute("color", new THREE.BufferAttribute(truckColors, 3));
 
     const truckMaterial = new THREE.PointsMaterial({
-      size: 0.03,
+      size: 7,
+      sizeAttenuation: false,
       map: dot,
       vertexColors: true,
       transparent: true,
-      opacity: 0.95,
+      opacity: 1,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });

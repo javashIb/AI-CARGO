@@ -35,6 +35,7 @@ export default function LandingPage() {
   const locale = useLocale();
   const progressRef = useRef(0);
   const heroRef = useRef<HTMLElement | null>(null);
+  const howRef = useRef<HTMLElement | null>(null);
 
   const { data: stats, isLoading } = useQuery({
     queryKey: ["public-stats"],
@@ -56,12 +57,15 @@ export default function LandingPage() {
     }
 
     gsap.registerPlugin(ScrollTrigger);
+    // endTrigger must be the element itself, not a selector: the context below
+    // is scoped to the hero, and "#how" is a sibling it cannot resolve.
+    const howSection = howRef.current;
+
     const context = gsap.context(() => {
       ScrollTrigger.create({
         trigger: element,
         start: "top top",
-        endTrigger: "#how",
-        end: "top center",
+        ...(howSection ? { endTrigger: howSection, end: "top center" } : { end: "+=1200" }),
         scrub: true,
         onUpdate: (self) => {
           progressRef.current = self.progress;
@@ -102,11 +106,14 @@ export default function LandingPage() {
           ref={heroRef}
           className="relative flex min-h-dvh items-center overflow-hidden"
         >
+          {/* The network sits to the right of the headline rather than behind
+              it — as wallpaper it was both unreadable and invisible. */}
           <CorridorCanvas
             progressRef={progressRef}
-            className="pointer-events-none absolute inset-0 opacity-70"
+            className="pointer-events-none absolute inset-y-0 right-0 w-full lg:w-[64%]"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background/70 via-background/30 to-background" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/20 lg:to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-background to-transparent" />
 
           <div className="relative mx-auto w-full max-w-6xl px-6 pt-24">
             <Reveal delay={0.1}>
@@ -145,12 +152,6 @@ export default function LandingPage() {
             </Reveal>
           </div>
 
-          <div className="absolute inset-x-0 bottom-8 mx-auto max-w-6xl px-6">
-            <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-              <span className="inline-block h-px w-10 bg-border" />
-              scroll
-            </div>
-          </div>
         </section>
 
         {/* ---------------------------------------------------------------- */}
@@ -198,7 +199,11 @@ export default function LandingPage() {
         {/* ---------------------------------------------------------------- */}
         {/* how it works                                                      */}
         {/* ---------------------------------------------------------------- */}
-        <section id="how" className="relative border-t border-border/60 py-28 sm:py-36">
+        <section
+          id="how"
+          ref={howRef}
+          className="relative border-t border-border/60 py-28 sm:py-36"
+        >
           <div className="mx-auto max-w-6xl px-6">
             <Reveal>
               <h2 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
