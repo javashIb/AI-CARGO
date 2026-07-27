@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/**
+ * Dark, dense, operational (CLAUDE.md §9).
+ * The app is dark-only — there is no light theme to maintain in a 3-day build.
+ */
+@layer base {
+  :root {
+    /* zinc-950 */
+    --background: 240 10% 3.9%;
+    --foreground: 0 0% 98%;
+
+    /* zinc-900 surfaces */
+    --card: 240 6% 10%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 6% 10%;
+    --popover-foreground: 0 0% 98%;
+
+    /* emerald-400 — matches, savings, anything positive */
+    --primary: 158 64% 52%;
+    --primary-foreground: 240 10% 3.9%;
+
+    --secondary: 240 4% 16%;
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 240 4% 16%;
+    --muted-foreground: 240 5% 65%;
+
+    --accent: 240 4% 16%;
+    --accent-foreground: 0 0% 98%;
+
+    --destructive: 0 73% 58%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 240 4% 16%;
+    --input: 240 4% 16%;
+    --ring: 158 64% 52%;
+
+    /* semantic */
+    --match: 158 64% 52%;    /* emerald-400 */
+    --warn: 43 96% 56%;      /* amber-400   */
+    --route: 199 89% 64%;    /* sky-400     */
+    --deadhead: 0 84% 60%;   /* red-500     */
+
+    --radius: 0.625rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  /* Numbers are the hero — never let figures jitter as they animate. */
+  .num {
+    @apply tabular-nums tracking-tight;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  /* Skeletons, never spinners. */
+  .skeleton {
+    @apply relative overflow-hidden rounded-md bg-white/[0.06];
+  }
+  .skeleton::after {
+    @apply absolute inset-0 animate-shimmer bg-gradient-to-r from-transparent via-white/10 to-transparent;
+    content: "";
+    transform: translateX(-100%);
+  }
+
+  .glow-match {
+    box-shadow: 0 0 0 1px hsl(var(--match) / 0.35), 0 0 22px -4px hsl(var(--match) / 0.45);
+  }
+}
+
+/* Thin dark scrollbars — this is a control room, not a document. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(240 4% 20%);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(240 4% 30%);
+  background-clip: content-box;
+}
