@@ -8,9 +8,14 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from app.api.v1 import matches
+
 api_router = APIRouter()
 
 
 @api_router.get("/ping", tags=["meta"], summary="Versioned readiness probe")
 async def ping() -> dict[str, str]:
     return {"pong": "v1"}
+
+
+api_router.include_router(matches.router)
