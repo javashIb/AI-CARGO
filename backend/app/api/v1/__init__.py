@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.v1 import matches
+from app.api.v1 import analytics, auth, loads, matches
 
 api_router = APIRouter()
 
@@ -18,4 +18,7 @@ async def ping() -> dict[str, str]:
     return {"pong": "v1"}
 
 
+api_router.include_router(auth.router)
+api_router.include_router(loads.router)
 api_router.include_router(matches.router)
+api_router.include_router(analytics.router)

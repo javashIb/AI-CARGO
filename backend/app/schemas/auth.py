@@ -1,0 +1,61 @@
+"""Auth request/response DTOs."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class OtpRequestIn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"phone": "+998901111111"}]}
+    )
+    phone: str = Field(min_length=7, max_length=20, description="Uzbek mobile number")
+
+
+class OtpRequestOut(BaseModel):
+    phone: str
+    expires_in: int = Field(description="Seconds until the code expires")
+    demo_mode: bool
+    code: str | None = Field(
+        default=None, description="Returned only when DEMO_MODE is enabled"
+    )
+
+
+class OtpVerifyIn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"phone": "+998901111111", "code": "000000"}]}
+    )
+    phone: str = Field(min_length=7, max_length=20)
+    code: str = Field(min_length=4, max_length=8)
+
+
+class RefreshIn(BaseModel):
+    refresh_token: str
+
+
+class DemoLoginIn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"phone": "+998901111111"}]}
+    )
+    phone: str = Field(description="A seeded demo persona's phone number")
+
+
+class UserOut(BaseModel):
+    id: str
+    phone: str
+    full_name: str
+    company_name: str | None
+    roles: list[str]
+    locale: str
+    rating: float
+    rating_count: int
+    completed_trips: int
+    is_verified: bool
+
+
+class TokenPairOut(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserOut

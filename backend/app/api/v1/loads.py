@@ -1,0 +1,295 @@
+"""Load posting and browsing (CLAUDE.md §7)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
+
+from app.api.deps import DbSession, OptionalUser, require_roles
+from app.errors import NotFoundError
+from app.matching.geo import road_km
+from app.models.enums import CargoType, UserRole, VehicleType
+from app.schemas.common import GeoPoint
+
+router = APIRouter()
+
+#: Indicative rate used for the live price hint on the posting form.
+SUGGESTED_RATE_UZS_PER_KM = 3500
+
+
+class LoadCreateIn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "title": "Paxta tolasi — 18 tonna",
+                    "c_type": "BULK",
+                    "weight_kg": 18000,
+                    "volume_m3": 72.0,
+                    "pickup": {"lat": 41.2995, "lng": 69.2401},
+                    "pickup_address": "Sanoat ko'chasi 12, Toshkent",
+                    "pickup_city": "Tashkent",
+                    "dropoff": {"lat": 39.7747, "lng": 64.4286},
+                    "dropoff_address": "Temiryo'l ko'chasi 4, Buxoro",
+                    "dropoff_city": "Bukhara",
+                    "pickup_from": "2026-07-29T06:00:00Z",
+                    "pickup_until": "2026-07-29T18:00:00Z",
+                    "deliver_by": "2026-07-31T18:00:00Z",
+                    "budget_min_uzs": 1900000,
+                    "budget_max_uzs": 2400000,
+                }
+            ]
+        }
+    )
+
+    title: str = Field(min_length=3, max_length=200)
+    description: str | None = None
+    c_type: CargoType = CargoType.GENERAL
+    weight_kg: int = Field(gt=0, le=60_000)
+    volume_m3: float = Field(gt=0, le=200)
+    allowed_v_types: list[VehicleType] = Field(
+        default_factory=list, description="Empty means any trailer type"
+    )
+    requires_adr: bool = False
+    adr_class: str | None = Field(default=None, max_length=8)
+    temp_min_c: int | None = None
+    temp_max_c: int | None = None
+
+    pickup: GeoPoint
+    pickup_address: str = Field(min_length=3, max_length=300)
+    pickup_city: str = Field(min_length=2, max_length=80)
+    dropoff: GeoPoint
+    dropoff_address: str = Field(min_length=3, max_length=300)
+    dropoff_city: str = Field(min_length=2, max_length=80)
+
+    pickup_from: datetime
+    pickup_until: datetime
+    deliver_by: datetime
+
+    budget_min_uzs: int = Field(gt=0)
+    budget_max_uzs: int = Field(gt=0)
+
+
+def _serialize_load(row: Any) -> dict[str, Any]:
+    return {
+        "id": str(row["id"]),
+        "shipper_id": str(row["shipper_id"]),
+        "shipper_name": row.get("shipper_name"),
+        "title": row["title"],
+        "description": row["description"],
+        "c_type": row["c_type"],
+        "weight_kg": row["weight_kg"],
+        "volume_m3": float(row["volume_m3"]),
+        "allowed_v_types": list(row["allowed_v_types"] or []),
+        "requires_adr": row["requires_adr"],
+        "adr_class": row["adr_class"],
+        "temp_min_c": row["temp_min_c"],
+        "temp_max_c": row["temp_max_c"],
+        "pickup": {"lat": row["pickup_lat"], "lng": row["pickup_lng"]},
+        "pickup_address": row["pickup_address"],
+        "pickup_city": row["pickup_city"],
+        "dropoff": {"lat": row["dropoff_lat"], "lng": row["dropoff_lng"]},
+        "dropoff_address": row["dropoff_address"],
+        "dropoff_city": row["dropoff_city"],
+        "route_km": float(row["route_km"]),
+        "pickup_from": row["pickup_from"],
+        "pickup_until": row["pickup_until"],
+        "deliver_by": row["deliver_by"],
+        "budget_min_uzs": row["budget_min_uzs"],
+        "budget_max_uzs": row["budget_max_uzs"],
+        "status": row["status"],
+        "created_at": row["created_at"],
+        "match_count": row.get("match_count", 0),
+    }
+
+
+_LOAD_COLUMNS = """
+    l.id, l.shipper_id, l.title, l.description, l.c_type::text AS c_type,
+    l.weight_kg, l.volume_m3, l.allowed_v_types::text[] AS allowed_v_types,
+    l.requires_adr, l.adr_class, l.temp_min_c, l.temp_max_c,
+    ST_Y(l.pickup_location::geometry)  AS pickup_lat,
+    ST_X(l.pickup_location::geometry)  AS pickup_lng,
+    l.pickup_address, l.pickup_city,
+    ST_Y(l.dropoff_location::geometry) AS dropoff_lat,
+    ST_X(l.dropoff_location::geometry) AS dropoff_lng,
+    l.dropoff_address, l.dropoff_city,
+    l.route_km, l.pickup_from, l.pickup_until, l.deliver_by,
+    l.budget_min_uzs, l.budget_max_uzs, l.status::text AS status, l.created_at,
+    u.full_name AS shipper_name,
+    (SELECT count(*) FROM matches m WHERE m.load_id = l.id) AS match_count
+"""
+
+
+@router.post(
+    "/loads",
+    tags=["loads"],
+    status_code=201,
+    summary="Post a load",
+    description="Computes and caches `route_km` from the two coordinates on insert.",
+)
+async def create_load(
+    payload: LoadCreateIn,
+    session: DbSession,
+    user: Annotated[Any, Depends(require_roles(UserRole.SHIPPER))],
+) -> dict[str, Any]:
+    if payload.budget_max_uzs < payload.budget_min_uzs:
+        from app.errors import AppError
+
+        raise AppError(
+            "Maksimal byudjet minimaldan kichik bo'lishi mumkin emas",
+            code="BUDGET_RANGE_INVALID",
+            field="budget_max_uzs",
+        )
+
+    distance = road_km(
+        (payload.pickup.lat, payload.pickup.lng),
+        (payload.dropoff.lat, payload.dropoff.lng),
+    )
+
+    load_id = (
+        await session.execute(
+            text(
+                """
+                INSERT INTO cargo_loads (
+                    shipper_id, title, description, c_type, weight_kg, volume_m3,
+                    allowed_v_types, requires_adr, adr_class, temp_min_c, temp_max_c,
+                    pickup_location, pickup_address, pickup_city,
+                    dropoff_location, dropoff_address, dropoff_city, route_km,
+                    pickup_from, pickup_until, deliver_by,
+                    budget_min_uzs, budget_max_uzs, status
+                ) VALUES (
+                    :shipper_id, :title, :description, CAST(:c_type AS cargo_type),
+                    :weight_kg, :volume_m3,
+                    CAST(:allowed_v_types AS vehicle_type[]),
+                    :requires_adr, :adr_class, :temp_min_c, :temp_max_c,
+                    ST_GeogFromText(:pickup_wkt), :pickup_address, :pickup_city,
+                    ST_GeogFromText(:dropoff_wkt), :dropoff_address, :dropoff_city,
+                    :route_km, :pickup_from, :pickup_until, :deliver_by,
+                    :budget_min_uzs, :budget_max_uzs, 'OPEN'
+                ) RETURNING id
+                """
+            ),
+            {
+                "shipper_id": user.id,
+                "title": payload.title,
+                "description": payload.description,
+                "c_type": payload.c_type.value,
+                "weight_kg": payload.weight_kg,
+                "volume_m3": payload.volume_m3,
+                "allowed_v_types": [t.value for t in payload.allowed_v_types],
+                "requires_adr": payload.requires_adr,
+                "adr_class": payload.adr_class,
+                "temp_min_c": payload.temp_min_c,
+                "temp_max_c": payload.temp_max_c,
+                "pickup_wkt": f"SRID=4326;{payload.pickup.to_wkt()}",
+                "pickup_address": payload.pickup_address,
+                "pickup_city": payload.pickup_city,
+                "dropoff_wkt": f"SRID=4326;{payload.dropoff.to_wkt()}",
+                "dropoff_address": payload.dropoff_address,
+                "dropoff_city": payload.dropoff_city,
+                "route_km": round(distance, 2),
+                "pickup_from": payload.pickup_from,
+                "pickup_until": payload.pickup_until,
+                "deliver_by": payload.deliver_by,
+                "budget_min_uzs": payload.budget_min_uzs,
+                "budget_max_uzs": payload.budget_max_uzs,
+            },
+        )
+    ).scalar_one()
+    await session.commit()
+
+    return await get_load(load_id, session)
+
+
+@router.get("/loads", tags=["loads"], summary="Browse loads")
+async def list_loads(
+    session: DbSession,
+    user: OptionalUser,
+    status: str | None = Query(None, description="Filter by load status"),
+    city: str | None = Query(None, description="Match either pickup or dropoff city"),
+    c_type: CargoType | None = Query(None),
+    mine: bool = Query(False, description="Only loads posted by the caller"),
+    limit: int = Query(50, ge=1, le=200),
+    cursor: str | None = Query(None, description="ISO timestamp of the last item seen"),
+) -> dict[str, Any]:
+    clauses = ["1 = 1"]
+    params: dict[str, Any] = {"limit": limit}
+
+    if status:
+        clauses.append("l.status = CAST(:status AS load_status)")
+        params["status"] = status
+    if city:
+        clauses.append("(l.pickup_city = :city OR l.dropoff_city = :city)")
+        params["city"] = city
+    if c_type:
+        clauses.append("l.c_type = CAST(:c_type AS cargo_type)")
+        params["c_type"] = c_type.value
+    if mine and user is not None:
+        clauses.append("l.shipper_id = :shipper_id")
+        params["shipper_id"] = user.id
+    if cursor:
+        clauses.append("l.created_at < :cursor")
+        params["cursor"] = cursor
+
+    rows = (
+        await session.execute(
+            text(
+                f"""
+                SELECT {_LOAD_COLUMNS}
+                FROM cargo_loads l
+                JOIN users u ON u.id = l.shipper_id
+                WHERE {' AND '.join(clauses)}
+                ORDER BY l.created_at DESC
+                LIMIT :limit
+                """
+            ),
+            params,
+        )
+    ).mappings().all()
+
+    items = [_serialize_load(row) for row in rows]
+    return {
+        "items": items,
+        "count": len(items),
+        "next_cursor": items[-1]["created_at"].isoformat() if len(items) == limit else None,
+    }
+
+
+@router.get("/loads/{load_id}", tags=["loads"], summary="One load")
+async def get_load(load_id: uuid.UUID, session: DbSession) -> dict[str, Any]:
+    row = (
+        await session.execute(
+            text(
+                f"""
+                SELECT {_LOAD_COLUMNS}
+                FROM cargo_loads l
+                JOIN users u ON u.id = l.shipper_id
+                WHERE l.id = :load_id
+                """
+            ),
+            {"load_id": load_id},
+        )
+    ).mappings().first()
+
+    if row is None:
+        raise NotFoundError(f"Load {load_id} does not exist", code="LOAD_NOT_FOUND")
+    return _serialize_load(row)
+
+
+@router.get(
+    "/loads/{load_id}/price-hint",
+    tags=["loads"],
+    summary="Indicative price for a route",
+)
+async def price_hint(load_id: uuid.UUID, session: DbSession) -> dict[str, Any]:
+    load = await get_load(load_id, session)
+    return {
+        "route_km": load["route_km"],
+        "suggested_price_uzs": int(load["route_km"] * SUGGESTED_RATE_UZS_PER_KM),
+        "rate_uzs_per_km": SUGGESTED_RATE_UZS_PER_KM,
+    }
