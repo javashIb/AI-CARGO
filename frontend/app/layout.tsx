@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { Providers } from "./providers";
 
 const inter = Inter({
   subsets: ["latin", "cyrillic"],
@@ -22,6 +23,13 @@ export const metadata: Metadata = {
   description:
     "O'zbekiston yuk mashinalari kilometrlarining 40% ini bo'sh bosib o'tadi. YUKAI buni sun'iy intellekt bilan hal qiladi.",
   applicationName: "YUKAI",
+  openGraph: {
+    title: "YUKAI — AI yuk tashish platformasi",
+    description:
+      "Har bir yukni allaqachon o'sha yo'nalishda ketayotgan mashinaga moslashtiramiz. Bo'sh qaytish — to'langan reysga aylanadi.",
+    type: "website",
+    locale: "uz_UZ",
+  },
 };
 
 export const viewport: Viewport = {
@@ -35,7 +43,9 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="uz" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="min-h-dvh bg-background font-sans text-foreground">{children}</body>
+      <body className="min-h-dvh bg-background font-sans text-foreground">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

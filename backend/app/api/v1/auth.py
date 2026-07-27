@@ -7,7 +7,7 @@ token stays in memory on the client.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
 
 from app.api.deps import CurrentUser, DbSession
 from app.config import settings
@@ -85,10 +85,15 @@ async def otp_verify(
 )
 async def refresh(
     session: DbSession,
+    request: Request,
     response: Response,
     payload: RefreshIn | None = None,
 ) -> TokenPairOut:
-    token = payload.refresh_token if payload else None
+    # Prefer an explicit body token (native clients); fall back to the httpOnly
+    # cookie, which is how the browser restores a session on page load.
+    token = payload.refresh_token if payload and payload.refresh_token else None
+    if not token:
+        token = request.cookies.get(REFRESH_COOKIE)
     if not token:
         raise UnauthorizedError("Refresh token talab qilinadi", code="NO_REFRESH_TOKEN")
 
