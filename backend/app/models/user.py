@@ -1,0 +1,119 @@
+"""Identity: users and one-time passcodes."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import TYPE_CHECKING, Any
+
+from geoalchemy2 import Geography
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Index,
+    Integer,
+    Numeric,
+    SmallInteger,
+    String,
+    Text,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, UUID as PgUUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.models.base import Base, TimestampMixin, UUIDMixin
+from app.models.enums import UserRole, pg_enum
+
+if TYPE_CHECKING:
+    from app.models.cargo import CargoLoad
+    from app.models.trade import TradeListing, TradeRequest
+    from app.models.vehicle import Vehicle
+
+
+class User(UUIDMixin, TimestampMixin, Base):
+    """A platform participant. Roles are an array — one account can both ship and haul."""
+
+    __tablename__ = "users"
+
+    phone: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    company_name: Mapped[str | None] = mapped_column(String(160))
+    tax_id: Mapped[str | None] = mapped_column(String(32))
+    password_hash: Mapped[str | None] = mapped_column(Text)
+
+    roles: Mapped[list[UserRole]] = mapped_column(
+        ARRAY(pg_enum(UserRole, "user_role")),
+        nullable=False,
+        server_default=text("'{SHIPPER}'"),
+    )
+    locale: Mapped[str] = mapped_column(
+        String(2), nullable=False, server_default=text("'uz'")
+    )
+
+    rating: Mapped[Decimal] = mapped_column(
+        Numeric(3, 2), nullable=False, server_default=text("5.00")
+    )
+    rating_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    completed_trips: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+
+    is_verified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("FALSE")
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("TRUE")
+    )
+
+    home_location: Mapped[Any | None] = mapped_column(
+        Geography(geometry_type="POINT", srid=4326)
+    )
+
+    vehicles: Mapped[list[Vehicle]] = relationship(
+        back_populates="carrier", lazy="raise", cascade="all, delete-orphan"
+    )
+    loads: Mapped[list[CargoLoad]] = relationship(
+        back_populates="shipper", lazy="raise", cascade="all, delete-orphan"
+    )
+    trade_listings: Mapped[list[TradeListing]] = relationship(
+        back_populates="seller", lazy="raise", cascade="all, delete-orphan"
+    )
+    trade_requests: Mapped[list[TradeRequest]] = relationship(
+        back_populates="buyer", lazy="raise", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (Index("idx_users_roles", "roles", postgresql_using="gin"),)
+
+    def has_role(self, role: UserRole) -> bool:
+        """Membership test — roles is an array, never compare it for equality."""
+        return role in self.roles
+
+    def __repr__(self) -> str:
+        return f"<User {self.phone} {self.full_name!r}>"
+
+
+class OtpCode(Base):
+    """A hashed one-time passcode. The plaintext is never stored."""
+
+    __tablename__ = "otp_codes"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        PgUUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    code_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("FALSE")
+    )
+    attempts: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, server_default=text("0")
+    )
+
+    __table_args__ = (Index("idx_otp_phone", "phone", text("expires_at DESC")),)
+
+    def __repr__(self) -> str:
+        return f"<OtpCode {self.phone} consumed={self.consumed}>"
