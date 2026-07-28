@@ -6,10 +6,45 @@
  * so callers can branch on `err.code` instead of parsing strings.
  */
 
-export const API_URL: string =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+/**
+ * Empty by default, meaning "same origin as this page".
+ *
+ * The app is served with `/api/*` proxied to the backend (Next rewrites in
+ * development, Caddy in production), so the browser only ever talks to one
+ * host. That is what lets the same build work from localhost, a LAN address or
+ * a real domain without rebuilding — an absolute URL baked into the bundle only
+ * works for the machine it was built for.
+ *
+ * Set NEXT_PUBLIC_API_URL to point somewhere else if you ever need to.
+ */
+export const API_URL: string = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export const API_V1 = `${API_URL}/api/v1`;
+
+/**
+ * WebSocket origin for the live fleet feed.
+ *
+ * Rewrites do not proxy websocket upgrades in development, so this points at
+ * the backend port on whatever host the page was loaded from. In production the
+ * app and API share an origin and Caddy upgrades the connection in place.
+ */
+export function wsUrl(path: string): string {
+  if (typeof window === "undefined") return "";
+
+  const explicit = process.env.NEXT_PUBLIC_WS_URL;
+  if (explicit) return `${explicit}${path}`;
+
+  const secure = window.location.protocol === "https:";
+  const scheme = secure ? "wss" : "ws";
+
+  // Same origin when served over TLS (Caddy proxies the upgrade); in dev the
+  // backend is a separate port on the same host.
+  const host = secure
+    ? window.location.host
+    : `${window.location.hostname}:${process.env.NEXT_PUBLIC_API_PORT ?? "8000"}`;
+
+  return `${scheme}://${host}${path}`;
+}
 
 export interface ApiErrorBody {
   error: {

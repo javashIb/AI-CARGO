@@ -9,10 +9,34 @@
  */
 const isDev = process.env.NODE_ENV !== "production";
 
+/**
+ * Where the dev server forwards API calls. Only used in development —
+ * in production Caddy does this, which is why the two behave identically.
+ */
+const API_PROXY_TARGET = process.env.API_PROXY_TARGET ?? "http://localhost:8000";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   distDir: isDev ? ".next-dev" : ".next",
   reactStrictMode: true,
+
+  /**
+   * Serve the API from the same origin as the app.
+   *
+   * Without this the client bundle has to hardcode an absolute API host, which
+   * only works for whoever the bundle was built for — open the app from another
+   * machine on the network and every request goes to *that* machine's
+   * localhost. Proxying instead means the app works from any address (LAN IP,
+   * tunnel, real domain) with no rebuild and no CORS.
+   */
+  async rewrites() {
+    return [
+      { source: "/api/:path*", destination: `${API_PROXY_TARGET}/api/:path*` },
+      { source: "/health", destination: `${API_PROXY_TARGET}/health` },
+      { source: "/docs", destination: `${API_PROXY_TARGET}/docs` },
+      { source: "/openapi.json", destination: `${API_PROXY_TARGET}/openapi.json` },
+    ];
+  },
   // Emits .next/standalone for the small production image built in P13.
   output: "standalone",
   eslint: {

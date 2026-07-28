@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { API_V1 } from "@/lib/api";
+import { wsUrl } from "@/lib/api";
 import type { VehicleItem } from "@/lib/types";
 
 /**
@@ -266,7 +266,8 @@ export function FleetMap({
   useEffect(() => {
     if (!ready) return;
 
-    const url = `${API_V1.replace(/^http/, "ws")}/ws/fleet`;
+    const url = wsUrl("/api/v1/ws/fleet");
+    if (!url) return;
     let socket: WebSocket | null = null;
     let closed = false;
 
