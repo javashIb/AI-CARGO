@@ -18,7 +18,7 @@ from typing import Any
 from fastapi import APIRouter, Query
 from sqlalchemy import text
 
-from app.api.deps import DbSession
+from app.api.deps import CurrentUser, DbSession
 
 router = APIRouter()
 
@@ -241,6 +241,149 @@ async def impact(
             ),
         },
     }
+
+
+@router.get(
+    "/me/summary",
+    tags=["analytics"],
+    summary="KPIs for the signed-in user, shaped by how they use the platform",
+    description=(
+        "A driver and a cargo owner care about different numbers. A carrier "
+        "wants earnings, jobs in hand and how much of their own running is "
+        "still empty. A shipper wants active shipments, matches waiting on a "
+        "decision, and what the platform has saved them. This returns whichever "
+        "applies, keyed by role."
+    ),
+)
+async def my_summary(session: DbSession, user: CurrentUser) -> dict[str, Any]:
+    roles = {str(role.value if hasattr(role, "value") else role) for role in user.roles}
+    result: dict[str, Any] = {"roles": sorted(roles)}
+
+    if "CARRIER" in roles or "ADMIN" in roles:
+        carrier = (
+            await session.execute(
+                text(
+                    """
+                    SELECT
+                      COUNT(*) FILTER (WHERE t.status NOT IN ('DELIVERED','CANCELLED'))
+                        AS active_jobs,
+                      COUNT(*) FILTER (WHERE t.status = 'DELIVERED')
+                        AS completed_jobs,
+                      COALESCE(SUM(t.agreed_price_uzs)
+                        FILTER (WHERE t.status = 'DELIVERED'), 0)   AS earned_uzs,
+                      COALESCE(SUM(t.agreed_price_uzs)
+                        FILTER (WHERE t.status = 'DELIVERED'
+                                AND t.completed_at >= now() - interval '30 days'), 0)
+                        AS earned_30d_uzs,
+                      COALESCE(SUM(t.empty_km_saved)
+                        FILTER (WHERE t.status = 'DELIVERED'), 0)   AS empty_km_saved,
+                      COALESCE(SUM(t.planned_km)
+                        FILTER (WHERE t.status = 'DELIVERED'), 0)   AS km_driven
+                    FROM trips t WHERE t.carrier_id = :uid
+                    """
+                ),
+                {"uid": user.id},
+            )
+        ).mappings().one()
+
+        # What this carrier's own fleet is currently wasting — the number the
+        # product exists to shrink, shown to the person who feels it.
+        fleet = (
+            await session.execute(
+                text(
+                    """
+                    SELECT
+                      COUNT(*)                                        AS vehicles,
+                      COUNT(*) FILTER (WHERE status = 'RETURNING_EMPTY') AS returning_empty,
+                      COALESCE(SUM(
+                        ST_Distance(current_location, home_base) / 1000.0 * 1.32
+                      ) FILTER (WHERE status = 'RETURNING_EMPTY'), 0)  AS empty_km_now
+                    FROM vehicles WHERE carrier_id = :uid
+                    """
+                ),
+                {"uid": user.id},
+            )
+        ).mappings().one()
+
+        result["carrier"] = {
+            "active_jobs": int(carrier["active_jobs"]),
+            "completed_jobs": int(carrier["completed_jobs"]),
+            "earned_uzs": int(carrier["earned_uzs"]),
+            "earned_30d_uzs": int(carrier["earned_30d_uzs"]),
+            "empty_km_saved": round(float(carrier["empty_km_saved"]), 1),
+            "km_driven": round(float(carrier["km_driven"]), 1),
+            "vehicles": int(fleet["vehicles"]),
+            "returning_empty_now": int(fleet["returning_empty"]),
+            "empty_km_on_the_road_now": round(float(fleet["empty_km_now"]), 1),
+        }
+
+    if "SHIPPER" in roles or "ADMIN" in roles:
+        shipper = (
+            await session.execute(
+                text(
+                    """
+                    SELECT
+                      COUNT(*) FILTER (WHERE l.status = 'OPEN')       AS open_loads,
+                      COUNT(*) FILTER (WHERE l.status = 'MATCHED')    AS matched_loads,
+                      COUNT(*) FILTER (WHERE l.status = 'IN_TRANSIT') AS in_transit,
+                      COUNT(*) FILTER (WHERE l.status = 'DELIVERED')  AS delivered,
+                      COALESCE(SUM(
+                        (SELECT COUNT(*) FROM matches m
+                          WHERE m.load_id = l.id AND m.status = 'SUGGESTED')
+                      ), 0)                                           AS matches_waiting
+                    FROM cargo_loads l WHERE l.shipper_id = :uid
+                    """
+                ),
+                {"uid": user.id},
+            )
+        ).mappings().one()
+
+        spend = (
+            await session.execute(
+                text(
+                    """
+                    SELECT COALESCE(SUM(agreed_price_uzs), 0) AS spent_uzs,
+                           COALESCE(SUM(empty_km_saved), 0)   AS empty_km_saved,
+                           COALESCE(SUM(co2_saved_kg), 0)     AS co2_saved_kg
+                    FROM trips WHERE shipper_id = :uid AND status = 'DELIVERED'
+                    """
+                ),
+                {"uid": user.id},
+            )
+        ).mappings().one()
+
+        result["shipper"] = {
+            "open_loads": int(shipper["open_loads"]),
+            "matched_loads": int(shipper["matched_loads"]),
+            "in_transit": int(shipper["in_transit"]),
+            "delivered": int(shipper["delivered"]),
+            "matches_waiting": int(shipper["matches_waiting"]),
+            "spent_uzs": int(spend["spent_uzs"]),
+            "empty_km_saved": round(float(spend["empty_km_saved"]), 1),
+            "co2_saved_kg": round(float(spend["co2_saved_kg"]), 1),
+        }
+
+    if "BUYER" in roles or "ADMIN" in roles:
+        buyer = (
+            await session.execute(
+                text(
+                    """
+                    SELECT
+                      COUNT(*) FILTER (WHERE status = 'ACTIVE')   AS open_requests,
+                      COUNT(*) FILTER (WHERE status = 'RESERVED') AS reserved_requests
+                    FROM trade_requests WHERE buyer_id = :uid
+                    """
+                ),
+                {"uid": user.id},
+            )
+        ).mappings().one()
+
+        result["buyer"] = {
+            "open_requests": int(buyer["open_requests"]),
+            "reserved_requests": int(buyer["reserved_requests"]),
+        }
+
+    return result
 
 
 @router.get(

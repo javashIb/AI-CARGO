@@ -177,6 +177,56 @@ export interface TradeListingItem {
   seller_rating: number;
 }
 
+export interface TripItem {
+  id: string;
+  status: string;
+  agreed_price_uzs: number;
+  planned_km: number;
+  actual_km: number | null;
+  empty_km_saved: number;
+  co2_saved_kg: number;
+  started_at: string | null;
+  completed_at: string | null;
+  load: {
+    id: string;
+    title: string;
+    pickup_city: string;
+    dropoff_city: string;
+    route_km: number;
+    pickup: GeoPoint | null;
+    dropoff: GeoPoint | null;
+  };
+  vehicle: {
+    id: string;
+    plate_number: string;
+    v_type: string;
+    location: GeoPoint | null;
+  };
+  carrier: { name: string; company: string | null };
+}
+
+export interface TripEvent {
+  status: string;
+  note: string | null;
+  photo_url: string | null;
+  created_at: string;
+  location: GeoPoint | null;
+}
+
+export interface TrailPoint {
+  lat: number;
+  lng: number;
+  speed_kmh: number | null;
+  heading: number | null;
+  recorded_at: string;
+}
+
+export interface TripDetail extends TripItem {
+  events: TripEvent[];
+  trail: TrailPoint[];
+  progress: { travelled_km: number; remaining_km: number; percent: number } | null;
+}
+
 export interface VehicleItem {
   id: string;
   plate_number: string;
