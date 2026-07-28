@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import gsap from "gsap";
 import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
@@ -11,7 +12,7 @@ import { RouteDiagram } from "@/components/match/RouteDiagram";
 import { formatKm, formatUZS, formatWeight } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
 import { useLocale } from "@/lib/store";
-import type { LoadItem, MatchItem, MatchRunResponse } from "@/lib/types";
+import type { BidItem, LoadItem, MatchItem, MatchRunResponse } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 const STAGES = ["match.stage.filtering", "match.stage.scoring", "match.stage.optimizing"] as const;
@@ -24,6 +25,7 @@ export default function MatchesPage({
   const { loadId } = params;
   const locale = useLocale();
   const api = useApi();
+  const router = useRouter();
 
   const [selected, setSelected] = useState<MatchItem | null>(null);
   const [hovered, setHovered] = useState<MatchItem | null>(null);
@@ -40,9 +42,22 @@ export default function MatchesPage({
       api.get<{ matches: MatchItem[]; count: number }>(`/loads/${loadId}/matches`),
   });
 
+  const { data: offers } = useQuery({
+    queryKey: ["bids", loadId],
+    queryFn: () => api.get<{ items: BidItem[] }>(`/loads/${loadId}/bids`),
+    refetchInterval: 15_000,
+  });
+
   const run = useMutation({
     mutationFn: () => api.post<MatchRunResponse>(`/loads/${loadId}/match?top_n=10`),
   });
+
+  const acceptBid = useMutation({
+    mutationFn: (bidId: string) => api.post(`/bids/${bidId}/accept`),
+    onSuccess: () => router.push("/trips"),
+  });
+
+  const bids = (offers?.items ?? []).filter((offer) => offer.status === "PENDING");
 
   const matches: MatchItem[] = run.data?.matches ?? existing?.matches ?? [];
   const stats = run.data?.stats;
@@ -124,6 +139,50 @@ export default function MatchesPage({
       </header>
 
       {stage >= 0 && <StageIndicator stage={stage} locale={locale} />}
+
+      {/* Offers carriers have sent for this load. Without this the driver's
+          "send offer" goes nowhere visible and the loop never closes. */}
+      {bids.length > 0 && (
+        <section className="mt-5 rounded-xl border border-primary/30 bg-primary/[0.05] p-5">
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-primary">
+            {locale === "uz"
+              ? `Tashuvchilardan ${bids.length} ta taklif`
+              : locale === "ru"
+                ? `${bids.length} предложений от перевозчиков`
+                : `${bids.length} offers from carriers`}
+          </p>
+          <ul className="mt-3 space-y-2">
+            {bids.map((offer) => (
+              <li
+                key={offer.id}
+                className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-border bg-card/60 px-4 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">
+                    {offer.carrier_company ?? offer.carrier_name}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+                    <span className="font-mono">{offer.plate_number}</span>
+                    <span>{offer.v_type}</span>
+                    <span className="num">★ {offer.carrier_rating.toFixed(2)}</span>
+                  </p>
+                </div>
+                <span className="num shrink-0 text-sm font-medium text-primary">
+                  {formatUZS(offer.amount_uzs)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => acceptBid.mutate(offer.id)}
+                  disabled={acceptBid.isPending}
+                  className="shrink-0 rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50"
+                >
+                  {locale === "uz" ? "Qabul qilish" : locale === "ru" ? "Принять" : "Accept"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {stats && (
         <p className="mt-4 font-mono text-[11px] text-muted-foreground">

@@ -87,7 +87,10 @@ export default function NewLoadPage() {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      title: "",
+      // Prefilled, not blank. An empty required field at the top of a long
+      // two-column form means the submit button in the far column appears to do
+      // nothing — the validation message renders off-screen.
+      title: "Paxta tolasi — 18 tonna",
       c_type: "GENERAL",
       weight_kg: 18000,
       volume_m3: 72,
@@ -178,7 +181,19 @@ export default function NewLoadPage() {
       </h1>
 
       <form
-        onSubmit={handleSubmit((data) => create.mutate(data))}
+        onSubmit={handleSubmit(
+          (data) => create.mutate(data),
+          // Validation messages live beside their fields, which can be a long
+          // way from the submit button. Bring the first problem into view so a
+          // rejected submit is never silent.
+          (errors) => {
+            const first = Object.keys(errors)[0];
+            if (!first) return;
+            const field = document.querySelector<HTMLElement>(`[name="${first}"]`);
+            field?.scrollIntoView({ behavior: "smooth", block: "center" });
+            field?.focus({ preventScroll: true });
+          },
+        )}
         className="mt-7 grid gap-8 lg:grid-cols-[1fr_340px]"
       >
         {/* ---- left column: the load ---- */}
@@ -347,6 +362,30 @@ export default function NewLoadPage() {
               </button>
             </div>
           </div>
+
+          {/* A summary next to the button, so a failed submit is visible from
+              wherever the button is. */}
+          {Object.keys(formState.errors).length > 0 && (
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
+            >
+              <p className="font-medium">
+                {locale === "uz"
+                  ? "Formani to'ldirishda xatolik:"
+                  : locale === "ru"
+                    ? "Ошибка в форме:"
+                    : "Please fix the following:"}
+              </p>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+                {Object.entries(formState.errors).map(([field, error]) => (
+                  <li key={field}>
+                    {(error as { message?: string })?.message ?? field}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {create.isError && (
             <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">

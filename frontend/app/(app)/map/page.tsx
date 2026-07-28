@@ -7,7 +7,8 @@ import { Flame, Star, Truck, X } from "lucide-react";
 
 import { formatDateTime, formatKm, formatWeight } from "@/lib/format";
 import { roadKm } from "@/lib/geo-uz";
-import { useLocale } from "@/lib/store";
+import { primaryRole } from "@/lib/roles";
+import { useAuth, useLocale } from "@/lib/store";
 import type { VehicleItem } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
@@ -47,14 +48,20 @@ const STATUS_STYLE: Record<string, { dot: string; label: Record<string, string> 
 export default function MapPage() {
   const locale = useLocale();
   const api = useApi();
+  const user = useAuth((state) => state.user);
+  const isCarrier = user ? primaryRole(user.roles) === "CARRIER" : false;
+
   const [selected, setSelected] = useState<VehicleItem | null>(null);
   const [heatmap, setHeatmap] = useState(false);
+  // A carrier cares about their own trucks first; a shipper wants the whole
+  // market. Same screen, different default.
+  const [mineOnly, setMineOnly] = useState(isCarrier);
 
   const { data } = useQuery({
-    queryKey: ["vehicles", "fleet"],
+    queryKey: ["vehicles", "fleet", mineOnly, user?.id],
     queryFn: () =>
       api.get<{ items: VehicleItem[]; count: number }>("/vehicles", {
-        query: { limit: 500 },
+        query: { limit: 500, mine: mineOnly },
       }),
     // The websocket carries live movement; this is just the periodic
     // reconciliation in case a frame was missed.
@@ -100,23 +107,48 @@ export default function MapPage() {
           </ul>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setHeatmap((value) => !value)}
-          className={cn(
-            "pointer-events-auto inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium backdrop-blur transition-colors",
-            heatmap
-              ? "border-warn/50 bg-warn/15 text-warn"
-              : "border-border bg-background/85 text-muted-foreground hover:text-foreground",
+        <div className="pointer-events-auto flex flex-wrap justify-end gap-2">
+          {isCarrier && (
+            <div className="inline-flex rounded-full border border-border bg-background/85 p-0.5 backdrop-blur">
+              {[
+                { value: true, label: { uz: "Mening parkim", ru: "Мой парк", en: "My fleet" } },
+                { value: false, label: { uz: "Butun bozor", ru: "Весь рынок", en: "Whole market" } },
+              ].map((option) => (
+                <button
+                  key={String(option.value)}
+                  type="button"
+                  onClick={() => setMineOnly(option.value)}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors",
+                    mineOnly === option.value
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option.label[locale]}
+                </button>
+              ))}
+            </div>
           )}
-        >
-          <Flame className="size-3.5" />
-          {locale === "uz"
-            ? "Bo'sh mashinalar zichligi"
-            : locale === "ru"
-              ? "Плотность порожних"
-              : "Empty truck density"}
-        </button>
+
+          <button
+            type="button"
+            onClick={() => setHeatmap((value) => !value)}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium backdrop-blur transition-colors",
+              heatmap
+                ? "border-warn/50 bg-warn/15 text-warn"
+                : "border-border bg-background/85 text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Flame className="size-3.5" />
+            {locale === "uz"
+              ? "Bo'sh mashinalar zichligi"
+              : locale === "ru"
+                ? "Плотность порожних"
+                : "Empty truck density"}
+          </button>
+        </div>
       </div>
 
       {/* vehicle detail panel */}

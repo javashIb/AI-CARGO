@@ -177,6 +177,20 @@ export interface TradeListingItem {
   seller_rating: number;
 }
 
+export interface BidItem {
+  id: string;
+  amount_uzs: number;
+  message: string | null;
+  status: string;
+  created_at: string;
+  parent_bid_id: string | null;
+  carrier_name: string;
+  carrier_company: string | null;
+  carrier_rating: number;
+  plate_number: string;
+  v_type: string;
+}
+
 export interface TripItem {
   id: string;
   status: string;

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
-from app.api.deps import DbSession, require_roles
+from app.api.deps import DbSession, OptionalUser, require_roles
 from app.cache import publish_position
 from app.errors import ForbiddenError, NotFoundError
 from app.models.enums import UserRole, VehicleType
@@ -118,7 +118,9 @@ class PositionIn(BaseModel):
 @router.get("/vehicles", tags=["vehicles"], summary="Fleet, for the live map")
 async def list_vehicles(
     session: DbSession,
+    user: OptionalUser,
     status: str | None = Query(None),
+    mine: bool = Query(False, description="Only the calling carrier's own trucks"),
     limit: int = Query(500, ge=1, le=2000),
 ) -> dict[str, Any]:
     clause = "WHERE v.current_location IS NOT NULL"
@@ -126,6 +128,11 @@ async def list_vehicles(
     if status:
         clause += " AND v.status = CAST(:status AS vehicle_status)"
         params["status"] = status
+    # A carrier looking at their own fleet should not be paging through the
+    # whole platform and filtering in the browser.
+    if mine and user is not None:
+        clause += " AND v.carrier_id = :uid"
+        params["uid"] = user.id
 
     rows = (
         await session.execute(text(f"{_FLEET_SQL} {clause} LIMIT :limit"), params)

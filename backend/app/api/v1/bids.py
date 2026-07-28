@@ -193,7 +193,7 @@ async def accept_bid(
             f"Load is already {bid['load_status']}", code="LOAD_NOT_OPEN"
         )
 
-    # Savings come from the match the engine produced, not from a fresh guess.
+    # Prefer the figure the engine already computed for this exact pair.
     saved = (
         await session.execute(
             text(
@@ -203,6 +203,31 @@ async def accept_bid(
             {"load_id": bid["load_id"], "vehicle_id": bid["vehicle_id"]},
         )
     ).scalar()
+
+    if saved is None:
+        # A carrier can take a job directly from the board without the engine
+        # ever having ranked that pair. The saving is still real, so compute the
+        # same counterfactual rather than recording zero and undercounting:
+        #   road(vehicle→home) − (deadhead + road(dropoff→home)), floored at 0.
+        saved = (
+            await session.execute(
+                text(
+                    """
+                    SELECT GREATEST(0,
+                        ST_Distance(v.current_location, v.home_base) / 1000 * 1.32
+                      - ST_Distance(v.current_location, l.pickup_location) / 1000 * 1.32
+                      - ST_Distance(l.dropoff_location, v.home_base) / 1000 * 1.32
+                    )
+                    FROM vehicles v
+                    CROSS JOIN cargo_loads l
+                    WHERE v.id = :vehicle_id AND l.id = :load_id
+                      AND v.current_location IS NOT NULL
+                    """
+                ),
+                {"load_id": bid["load_id"], "vehicle_id": bid["vehicle_id"]},
+            )
+        ).scalar()
+
     empty_km_saved = float(saved or 0.0)
     co2 = empty_km_saved / 100.0 * float(bid["fuel_l_per_100km"]) * CO2_KG_PER_LITRE_DIESEL
 
