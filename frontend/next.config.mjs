@@ -20,6 +20,15 @@ const nextConfig = {
   distDir: isDev ? ".next-dev" : ".next",
   reactStrictMode: true,
 
+  // Standalone output is for our own Docker image. Vercel builds and runs the
+  // app its own way and does not want a self-contained server bundle, so leave
+  // it off there.
+  ...(process.env.VERCEL ? {} : { output: "standalone" }),
+
+  // Deployed frontends need the proxy target to be the public backend URL.
+  // Set API_PROXY_TARGET in the host's environment; the same-origin rewrite
+  // below then keeps working with no CORS and no rebuild.
+
   /**
    * Serve the API from the same origin as the app.
    *
@@ -37,8 +46,6 @@ const nextConfig = {
       { source: "/openapi.json", destination: `${API_PROXY_TARGET}/openapi.json` },
     ];
   },
-  // Emits .next/standalone for the small production image built in P13.
-  output: "standalone",
   eslint: {
     // Lint runs in CI (P13), not on every container build.
     ignoreDuringBuilds: true,
