@@ -99,10 +99,95 @@ export interface FleetAssignmentResponse {
   pairs: [string, string][];
   total_empty_km_greedy: number;
   total_empty_km_optimized: number;
+  /** Deadhead per placed load — the like-for-like comparison. */
+  avg_empty_km_greedy: number;
+  avg_empty_km_optimized: number;
   improvement_pct: number;
   loads_considered: number;
   vehicles_considered: number;
   pairs_evaluated: number;
   assigned_count: number;
+  greedy_assigned_count: number;
   solve_ms: number;
+}
+
+export interface TradeQuote {
+  listing_id: string;
+  seller_id: string;
+  seller_name: string;
+  title: string;
+  category: string;
+  city: string;
+  unit: string;
+  unit_price_uzs: number;
+  available_quantity: number;
+  matched_quantity: number;
+  distance_km: number;
+  goods_cost_uzs: number;
+  logistics_cost_uzs: number;
+  total_landed_uzs: number;
+  score: number;
+  score_breakdown: Record<string, ScoreComponent>;
+  suggested_vehicle_id: string | null;
+  suggested_vehicle_plate: string | null;
+  suggested_vehicle_type: string | null;
+  is_backhaul: boolean;
+}
+
+export interface TradeQuotesResponse {
+  request_id: string;
+  quotes: TradeQuote[];
+  count: number;
+  comparison: {
+    naive_nearest_seller: { city: string | null; distance_km: number | null; landed_uzs: number | null };
+    bundled_best: { city: string | null; distance_km: number | null; landed_uzs: number | null };
+    saving_uzs: number;
+    saving_pct: number;
+  };
+}
+
+export interface TradeRequestItem {
+  id: string;
+  category: string;
+  quantity: number;
+  unit: string;
+  max_unit_price_uzs: number;
+  delivery_city: string;
+  delivery_location: GeoPoint;
+  needed_by: string;
+  status: string;
+  buyer_name: string;
+  buyer_company: string | null;
+}
+
+export interface TradeListingItem {
+  id: string;
+  title: string;
+  category: string;
+  quantity: number;
+  unit: string;
+  unit_price_uzs: number;
+  city: string;
+  location: GeoPoint;
+  available_from: string;
+  available_until: string;
+  status: string;
+  seller_name: string;
+  seller_company: string | null;
+  seller_rating: number;
+}
+
+export interface VehicleItem {
+  id: string;
+  plate_number: string;
+  make_model: string | null;
+  v_type: string;
+  capacity_kg: number;
+  volume_m3: number;
+  status: string;
+  location: GeoPoint | null;
+  home_base: GeoPoint | null;
+  location_updated_at: string | null;
+  carrier: { id: string; name: string; company: string | null; rating: number };
+  current_trip: { id: string; status: string; from: string; to: string } | null;
 }

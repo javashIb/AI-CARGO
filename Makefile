@@ -33,11 +33,23 @@ revision: ## Create a new migration: make revision m="add x"
 seed: ## Load the demo dataset
 	$(COMPOSE) exec api python -m app.seed.seed
 
+simulate: ## Move the fleet so the live map is alive (Ctrl-C to stop)
+	$(COMPOSE) exec api python -m app.seed.simulate
+
+demo-reset: ## Re-seed to a clean demo state via the API
+	curl -fsS -X POST http://localhost:8000/api/v1/demo/reset && echo
+
 psql: ## Open a psql shell on the database
 	$(COMPOSE) exec postgres psql -U $(PG_USER) -d $(PG_DB)
 
 test: ## Run the matching-engine test suite
 	$(COMPOSE) exec api pytest -q
+
+cover: ## Test suite with coverage over the matching engine
+	$(COMPOSE) exec api pytest -q --cov=app.matching --cov-report=term-missing
+
+deploy: ## Production deploy (needs .env.prod — see DEPLOY.md)
+	./deploy.sh
 
 lint: ## Type-check and lint the backend
 	$(COMPOSE) exec api ruff check app

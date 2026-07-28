@@ -52,6 +52,27 @@ export const PRIMARY_CITIES = new Set([
   "Andijan",
 ]);
 
+/** Great-circle → road multiplier. Must match `ROAD_FACTOR` in the backend. */
+export const ROAD_FACTOR = 1.32;
+
+const EARTH_RADIUS_KM = 6371.0088;
+
+/** Great-circle distance between two (lat, lng) points, in kilometres. */
+export function haversineKm(a: Coord, b: Coord): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dPhi = toRad(b[0] - a[0]);
+  const dLambda = toRad(b[1] - a[1]);
+  const h =
+    Math.sin(dPhi / 2) ** 2 +
+    Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLambda / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(Math.min(1, h)));
+}
+
+/** Estimated driving distance. The server recomputes this authoritatively. */
+export function roadKm(a: Coord, b: Coord): number {
+  return haversineKm(a, b) * ROAD_FACTOR;
+}
+
 export interface Projected {
   x: number;
   y: number;

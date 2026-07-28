@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, Plus, Sparkles } from "lucide-react";
 
 import { formatKm, formatUZS, formatWeight } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -37,6 +37,17 @@ export default function LoadsPage() {
             {data ? `${data.count} ta ochiq yuk` : <span className="skeleton inline-block h-4 w-24" />}
           </p>
         </div>
+        <Link
+          href="/loads/new"
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-transform hover:scale-[1.02]"
+        >
+          <Plus className="size-4" />
+          {locale === "uz"
+            ? "Yuk joylashtirish"
+            : locale === "ru"
+              ? "Разместить груз"
+              : "Post a load"}
+        </Link>
       </header>
 
       <div className="mt-6 space-y-2">
