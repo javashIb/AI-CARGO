@@ -48,20 +48,42 @@ class FleetAssignment:
     vehicles_considered: int = 0
     pairs_evaluated: int = 0
     assigned_count: int = 0
+    greedy_assigned_count: int = 0
     total_score_greedy: float = 0.0
     total_score_optimized: float = 0.0
     solve_ms: float = 0.0
+
+    @property
+    def avg_empty_km_greedy(self) -> float:
+        """Deadhead per load greedy actually placed."""
+        return (
+            self.total_empty_km_greedy / self.greedy_assigned_count
+            if self.greedy_assigned_count
+            else 0.0
+        )
+
+    @property
+    def avg_empty_km_optimized(self) -> float:
+        """Deadhead per load the optimiser actually placed."""
+        return (
+            self.total_empty_km_optimized / self.assigned_count
+            if self.assigned_count
+            else 0.0
+        )
 
     def as_dict(self) -> dict[str, object]:
         return {
             "pairs": [[str(load), str(vehicle)] for load, vehicle in self.pairs],
             "total_empty_km_greedy": round(self.total_empty_km_greedy, 2),
             "total_empty_km_optimized": round(self.total_empty_km_optimized, 2),
+            "avg_empty_km_greedy": round(self.avg_empty_km_greedy, 2),
+            "avg_empty_km_optimized": round(self.avg_empty_km_optimized, 2),
             "improvement_pct": round(self.improvement_pct, 2),
             "loads_considered": self.loads_considered,
             "vehicles_considered": self.vehicles_considered,
             "pairs_evaluated": self.pairs_evaluated,
             "assigned_count": self.assigned_count,
+            "greedy_assigned_count": self.greedy_assigned_count,
             "total_score_greedy": round(self.total_score_greedy, 4),
             "total_score_optimized": round(self.total_score_optimized, 4),
             "solve_ms": round(self.solve_ms, 1),
@@ -162,19 +184,33 @@ def optimize_fleet(
     result.assigned_count = len(optimized_pairs)
     result.total_empty_km_greedy = greedy_empty_km
     result.total_empty_km_optimized = optimized_empty_km
+    result.greedy_assigned_count = len(greedy_pairs)
     result.total_score_greedy = greedy_score
     result.total_score_optimized = optimized_score
+
+    # Compare deadhead *per placed load*, not totals.
+    #
+    # Greedy strands loads it cannot place — each contributes zero kilometres —
+    # while the optimiser places them and books real kilometres for doing so.
+    # Comparing the two totals therefore measures different amounts of freight
+    # and swings wildly with the load count (identical data gave +22% at 40
+    # loads and +0.07% at 60). Per-placed-load is like-for-like, and the extra
+    # loads the optimiser manages to move are reported separately as the win
+    # they are.
+    greedy_avg = result.avg_empty_km_greedy
+    optimized_avg = result.avg_empty_km_optimized
     result.improvement_pct = (
-        (greedy_empty_km - optimized_empty_km) / greedy_empty_km * 100.0
-        if greedy_empty_km > 0
-        else 0.0
+        (greedy_avg - optimized_avg) / greedy_avg * 100.0 if greedy_avg > 0 else 0.0
     )
     result.solve_ms = (time.perf_counter() - started) * 1000.0
 
     logger.info(
         "layer3 loads=%d vehicles=%d pairs=%d "
-        "greedy=%.1fkm optimized=%.1fkm delta=%.1f%% in %.1fms",
+        "greedy=%.1fkm/%d (%.1f avg) optimized=%.1fkm/%d (%.1f avg) "
+        "delta=%.1f%% in %.1fms",
         len(loads), len(vehicles), len(scores),
-        greedy_empty_km, optimized_empty_km, result.improvement_pct, result.solve_ms,
+        greedy_empty_km, result.greedy_assigned_count, greedy_avg,
+        optimized_empty_km, result.assigned_count, optimized_avg,
+        result.improvement_pct, result.solve_ms,
     )
     return result

@@ -13,9 +13,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.pool import NullPool
 
-from app.db import engine
+from app.config import settings
 from app.matching.filters import Candidate, LoadContext
 from app.seed.geo_uz import CITIES
 
@@ -24,28 +29,26 @@ def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "db: requires a live PostGIS database")
 
 
-@pytest_asyncio.fixture(scope="session")
-async def database_available() -> bool:
-    """Probe the database once so DB tests can skip cleanly."""
-    try:
-        async with engine.connect() as connection:
-            await connection.exec_driver_sql("SELECT 1")
-        return True
-    except Exception:
-        return False
-
-
 @pytest_asyncio.fixture
-async def db_session(database_available: bool) -> AsyncIterator[AsyncSession]:
+async def db_session() -> AsyncIterator[AsyncSession]:
     """A session inside a transaction that is always rolled back.
 
     Tests may insert freely; nothing survives. That is what lets the hard-filter
     tests create deliberately unmatchable vehicles against the real seeded data.
+
+    Each test gets its own engine with NullPool rather than sharing
+    `app.db.engine`. pytest-asyncio gives every test function a fresh event
+    loop, and a pooled connection opened on a previous loop raises
+    "Event loop is closed" when the next test tries to reuse it.
     """
-    if not database_available:
+    engine = create_async_engine(settings.database_url, poolclass=NullPool)
+
+    try:
+        connection = await engine.connect()
+    except Exception:
+        await engine.dispose()
         pytest.skip("no database reachable — start it with `make up` to run DB tests")
 
-    connection = await engine.connect()
     transaction = await connection.begin()
     factory = async_sessionmaker(bind=connection, expire_on_commit=False)
     session = factory()
@@ -55,6 +58,7 @@ async def db_session(database_available: bool) -> AsyncIterator[AsyncSession]:
         await session.close()
         await transaction.rollback()
         await connection.close()
+        await engine.dispose()
 
 
 # --------------------------------------------------------------------------- #

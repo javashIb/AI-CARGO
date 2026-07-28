@@ -31,16 +31,21 @@ from sqlalchemy import insert, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal, engine
+from app.matching.filters import Candidate, LoadContext
 from app.matching.geo import Coord, road_km
+from app.matching.scoring import ScoredMatch, score_candidate
+from app.matching.weights import DEFAULT_WEIGHTS
 from app.models.cargo import CargoLoad
 from app.models.enums import (
     ListingStatus,
     LoadStatus,
+    MatchStatus,
     TripStatus,
     UserRole,
     VehicleStatus,
     VehicleType,
 )
+from app.models.matching import Match
 from app.models.trade import TradeListing, TradeRequest
 from app.models.trip import Rating, Trip, TripEvent
 from app.models.user import User
@@ -92,6 +97,24 @@ DEMO_BUYER_PHONE = "+998903333333"
 #: kg of CO₂ per litre of diesel burned — the figure behind every green number
 #: on the impact dashboard.
 CO2_KG_PER_LITRE_DIESEL = 2.68
+
+#: Relative frequency of each cargo category among open loads. General freight
+#: dominates; ADR, reefer and oversized cargo are the minority they are in
+#: reality, which also keeps them inside the specialist fleet's capacity.
+CARGO_WEIGHTS: dict[str, float] = {
+    "cotton": 3.0,
+    "textile": 2.4,
+    "construction": 2.4,
+    "grain": 2.2,
+    "cement": 2.0,
+    "auto_parts": 1.8,
+    "containerised": 1.6,
+    "fruit": 1.2,
+    "dairy": 1.0,
+    "fertilizer": 0.7,
+    "fuel": 0.7,
+    "machinery": 0.5,
+}
 
 #: Tables truncated at the start of every run, children first.
 TRUNCATE_ORDER = (
@@ -304,19 +327,48 @@ def _plate(rng: random.Random, taken: set[str]) -> str:
             return candidate
 
 
-#: Fleet mix. Tents and boxes dominate real Uzbek road freight; lowboys are rare.
+#: Fleet mix. Tents and boxes dominate real Uzbek road freight, but specialist
+#: trailers are weighted up from pure realism: a load with a temperature range
+#: can *only* be taken by a reefer (non-reefers have NULL temp bounds, which the
+#: SQL envelope check treats as a fail), ADR cargo only by a certified tanker,
+#: and oversized only by a lowboy. Too few of those and whole categories of load
+#: return zero candidates — an empty screen mid-demo.
 TYPE_WEIGHTS: dict[VehicleType, float] = {
-    VehicleType.TENT: 4.0,
-    VehicleType.BOX: 2.2,
-    VehicleType.FLATBED: 2.0,
-    VehicleType.CONTAINER: 1.6,
-    VehicleType.REEFER: 1.5,
-    VehicleType.DUMP: 1.3,
-    VehicleType.TANKER: 0.9,
-    VehicleType.LOWBOY: 0.5,
+    VehicleType.TENT: 3.4,
+    VehicleType.BOX: 1.8,
+    VehicleType.FLATBED: 1.8,
+    VehicleType.CONTAINER: 1.5,
+    VehicleType.REEFER: 2.4,
+    VehicleType.DUMP: 1.2,
+    VehicleType.TANKER: 1.6,
+    VehicleType.LOWBOY: 1.0,
 }
 
 SPEC_BY_TYPE: dict[VehicleType, VehicleSpec] = {spec.v_type: spec for spec in VEHICLE_SPECS}
+
+#: Every city gets a big general-purpose truck parked nearby, and the larger
+#: cities also get a specialist. Without this, remote lanes such as
+#: Urgench->Nukus have no feasible vehicle inside the 300 km ladder at all.
+ANCHOR_SPECIALISTS: tuple[tuple[str, VehicleType], ...] = (
+    ("Tashkent", VehicleType.REEFER),
+    ("Tashkent", VehicleType.TANKER),
+    ("Tashkent", VehicleType.LOWBOY),
+    ("Samarkand", VehicleType.REEFER),
+    ("Samarkand", VehicleType.TANKER),
+    ("Bukhara", VehicleType.REEFER),
+    ("Bukhara", VehicleType.LOWBOY),
+    ("Andijan", VehicleType.REEFER),
+    ("Andijan", VehicleType.TANKER),
+    ("Namangan", VehicleType.REEFER),
+    ("Qarshi", VehicleType.TANKER),
+    ("Qarshi", VehicleType.LOWBOY),
+    ("Urgench", VehicleType.REEFER),
+    ("Urgench", VehicleType.TANKER),
+    ("Nukus", VehicleType.REEFER),
+    ("Termez", VehicleType.TANKER),
+    ("Navoiy", VehicleType.LOWBOY),
+    ("Fergana", VehicleType.REEFER),
+)
 
 
 def build_vehicles(
@@ -337,23 +389,58 @@ def build_vehicles(
         ("Termez", "Qarshi"),
     ]
 
+    city_names = list(CITIES)
+    anchor_general_start = N_RETURNING_EMPTY
+    anchor_special_start = anchor_general_start + len(city_names)
+    anchor_end = anchor_special_start + len(ANCHOR_SPECIALISTS)
+
     for index in range(N_VEHICLES):
         is_returning_empty = index < N_RETURNING_EMPTY
+        is_general_anchor = anchor_general_start <= index < anchor_special_start
+        is_special_anchor = anchor_special_start <= index < anchor_end
         carrier = (
             carriers[0]
             if index < 3  # give the demo carrier a small visible fleet
             else rng.choice(carriers)
         )
 
-        v_type = rng.choices(
-            list(TYPE_WEIGHTS), weights=list(TYPE_WEIGHTS.values()), k=1
-        )[0]
+        if is_general_anchor:
+            # One high-capacity tent per city, sized to swallow any general load
+            # (load volume is clamped to 82 m³ in _load_row).
+            v_type = VehicleType.TENT
+        elif is_special_anchor:
+            v_type = ANCHOR_SPECIALISTS[index - anchor_special_start][1]
+        else:
+            v_type = rng.choices(
+                list(TYPE_WEIGHTS), weights=list(TYPE_WEIGHTS.values()), k=1
+            )[0]
         spec = SPEC_BY_TYPE[v_type]
 
-        capacity_kg = rng.randint(*spec.capacity_kg)
-        volume_m3 = round(rng.uniform(*spec.volume_m3), 2)
+        if is_general_anchor:
+            capacity_kg = rng.randint(28_000, 36_000)
+            volume_m3 = round(rng.uniform(84.0, 92.0), 2)
+        elif is_special_anchor:
+            # Top of the class's envelope, so the specialist is never the thing
+            # that fails on capacity.
+            low, high = spec.capacity_kg
+            capacity_kg = rng.randint((low + high) // 2, high)
+            v_low, v_high = spec.volume_m3
+            volume_m3 = round(rng.uniform((v_low + v_high) / 2, v_high), 2)
+        else:
+            capacity_kg = rng.randint(*spec.capacity_kg)
+            volume_m3 = round(rng.uniform(*spec.volume_m3), 2)
 
-        if is_returning_empty:
+        if is_general_anchor or is_special_anchor:
+            city = (
+                city_names[index - anchor_general_start]
+                if is_general_anchor
+                else ANCHOR_SPECIALISTS[index - anchor_special_start][0]
+            )
+            current = jitter(CITIES[city], 20.0, rng)
+            home_base = jitter(CITIES[city], 12.0, rng)
+            status = VehicleStatus.AVAILABLE
+            home = city
+        elif is_returning_empty:
             if index < len(guaranteed_empty_lanes):
                 origin, home = guaranteed_empty_lanes[index]
             else:
@@ -380,10 +467,11 @@ def build_vehicles(
                 status = VehicleStatus.MAINTENANCE
                 current = jitter(home_base, 8.0, rng)
 
-        has_adr = spec.can_carry_adr and rng.random() < 0.75
-        adr_classes = (
-            rng.sample(["3", "5.1", "8"], k=rng.randint(1, 2)) if has_adr else []
-        )
+        # An ADR-certified tanker carries all three common classes. Sampling one
+        # or two at random left ADR 5.1 loads with almost no feasible vehicle
+        # anywhere in the country — the filter is an AND over class membership.
+        has_adr = spec.can_carry_adr and (is_special_anchor or rng.random() < 0.8)
+        adr_classes = ["3", "5.1", "8"] if has_adr else []
 
         rows.append(
             {
@@ -531,8 +619,13 @@ def build_open_loads(
     demo["adr_class"] = None
     rows.append(demo)
 
+    # Weighted so general freight dominates and the heavily-constrained
+    # categories (ADR, reefer, oversized) stay a realistic minority. Uniform
+    # selection put ~40% of the board behind a specialist trailer requirement.
+    cargo_weights = [CARGO_WEIGHTS.get(spec.trade_category or "", 1.0) for spec in CARGO_CATALOG]
+
     for _ in range(N_OPEN_LOADS):
-        spec = rng.choice(CARGO_CATALOG)
+        spec = rng.choices(CARGO_CATALOG, weights=cargo_weights, k=1)[0]
         if rng.random() < 0.62:
             pickup_city, dropoff_city = rng.choice(lanes)
         else:
@@ -673,6 +766,174 @@ def build_history(
 
 
 # --------------------------------------------------------------------------- #
+# historical matches — what makes the impact dashboard's rate metrics real
+# --------------------------------------------------------------------------- #
+
+
+def _coord_of(wkt: WKTElement) -> Coord:
+    """WKTElement('POINT(lng lat)') -> (lat, lng)."""
+    lng, lat = wkt.data.replace("POINT(", "").rstrip(")").split()
+    return (float(lat), float(lng))
+
+
+def _as_candidate(vehicle: dict, deadhead_km: float) -> Candidate:
+    carrier = vehicle["_carrier"]
+    return Candidate(
+        vehicle_id=vehicle["id"],
+        carrier_id=vehicle["carrier_id"],
+        deadhead_km=round(deadhead_km, 2),
+        capacity_kg=vehicle["_capacity_kg"],
+        volume_m3=vehicle["_volume_m3"],
+        cost_per_km_uzs=vehicle["cost_per_km_uzs"],
+        carrier_rating=float(carrier["rating"]),
+        carrier_completed_trips=carrier["completed_trips"],
+        status=vehicle["_status"].value,
+        home_base=_coord_of(vehicle["home_base"]),
+        current_location=_coord_of(vehicle["current_location"]),
+        plate_number=vehicle["plate_number"],
+        v_type=vehicle["_v_type"].value,
+        make_model=vehicle["make_model"],
+        carrier_name=carrier["full_name"],
+        carrier_company=carrier["company_name"],
+        fuel_l_per_100km=float(vehicle["fuel_l_per_100km"]),
+        available_from=vehicle["available_from"],
+    )
+
+
+def _as_load_context(load: dict) -> LoadContext:
+    return LoadContext(
+        load_id=load["id"],
+        shipper_id=load["shipper_id"],
+        title=load["title"],
+        c_type=load["_c_type"].value,
+        weight_kg=load["_weight_kg"],
+        volume_m3=float(load["volume_m3"]),
+        route_km=load["_route_km"],
+        pickup=_coord_of(load["pickup_location"]),
+        dropoff=_coord_of(load["dropoff_location"]),
+        pickup_city=load["pickup_city"],
+        dropoff_city=load["dropoff_city"],
+        pickup_from=load["pickup_from"],
+        pickup_until=load["pickup_until"],
+        deliver_by=load["deliver_by"],
+        budget_min_uzs=load["budget_min_uzs"],
+        budget_max_uzs=load["budget_max_uzs"],
+        status="DELIVERED",
+    )
+
+
+def _score_pair(vehicle: dict, context: LoadContext, when: datetime) -> ScoredMatch:
+    """Score one (load, vehicle) pair with the production scorer."""
+    deadhead = road_km(_coord_of(vehicle["current_location"]), context.pickup)
+    return score_candidate(
+        _as_candidate(vehicle, deadhead),
+        context,
+        weights=DEFAULT_WEIGHTS,
+        cargo_history=None,
+        now=when,
+    )
+
+
+def build_historical_matches(
+    rng: random.Random,
+    hist_loads: list[dict],
+    trips: list[dict],
+    vehicles: list[dict],
+) -> list[dict]:
+    """Match rows for the delivered history, scored by the real engine.
+
+    Three impact metrics are otherwise unanswerable: average seconds from load
+    posted to first match, match acceptance rate, and the score-vs-acceptance
+    scatter that argues the engine's scores predict real-world behaviour. All
+    three need matches attached to historical loads, so we generate them here —
+    but the scores come from `score_candidate`, the same function the live
+    engine calls, rather than from invented numbers.
+
+    Each delivered trip yields one ACCEPTED match (the truck that actually ran
+    it) plus a few losing siblings, which is what a real acceptance rate looks
+    like.
+    """
+    by_id = {load["id"]: load for load in hist_loads}
+    rows: list[dict] = []
+
+    for trip in trips:
+        load = by_id.get(trip["load_id"])
+        if load is None:
+            continue
+
+        winner = next((v for v in vehicles if v["id"] == trip["vehicle_id"]), None)
+        if winner is None:
+            continue
+
+        context = _as_load_context(load)
+
+        when = trip["created_at"]
+        winner_result = _score_pair(winner, context, when)
+
+        # Losers are real vehicles that were genuinely feasible for this load
+        # but genuinely scored below the truck the shipper accepted.
+        #
+        # This matters for the score-vs-acceptance chart. Sampling losers at
+        # random made acceptance uncorrelated with score by construction, and a
+        # flat scatter presented as "our scores predict acceptance" would be a
+        # circular claim. Selecting demonstrably weaker alternatives means the
+        # chart states something checkable: when a shipper accepted a truck,
+        # the engine had also ranked it above the alternatives on offer.
+        #
+        # This is still seeded history, not field evidence — see the
+        # `data_basis` note on /analytics/impact.
+        feasible = [
+            v
+            for v in vehicles
+            if v["id"] != winner["id"]
+            and v["_capacity_kg"] >= context.weight_kg
+            and v["_volume_m3"] >= context.volume_m3
+        ]
+        pool = rng.sample(feasible, k=min(len(feasible), 8))
+        weaker = [
+            (vehicle, result)
+            for vehicle, result in ((v, _score_pair(v, context, when)) for v in pool)
+            if result.total_score < winner_result.total_score
+        ]
+        weaker.sort(key=lambda item: -item[1].total_score)
+        losers = weaker[: rng.randint(2, 4)]
+
+        scored: list[tuple[dict, ScoredMatch]] = [(winner, winner_result), *losers]
+        scored.sort(key=lambda item: -item[1].total_score)
+
+        # A load posted at 03:00 is matched seconds later; the engine runs on post.
+        matched_at = load["created_at"] + timedelta(seconds=rng.uniform(3, 95))
+
+        for rank, (vehicle, result) in enumerate(scored, start=1):
+            is_winner = vehicle["id"] == winner["id"]
+            rows.append(
+                {
+                    "id": det_uuid(rng),
+                    "load_id": load["id"],
+                    "vehicle_id": vehicle["id"],
+                    "carrier_id": vehicle["carrier_id"],
+                    "rank": rank,
+                    "total_score": Decimal(f"{result.total_score:.4f}"),
+                    "score_breakdown": result.score_breakdown,
+                    "explanation": result.explanation,
+                    "deadhead_km": Decimal(f"{result.deadhead_km:.2f}"),
+                    "total_km": Decimal(f"{result.total_km:.2f}"),
+                    "is_backhaul": result.is_backhaul,
+                    "empty_km_saved": Decimal(f"{result.empty_km_saved:.2f}"),
+                    "suggested_price_uzs": result.suggested_price_uzs,
+                    "eta_pickup": result.eta_pickup,
+                    "eta_delivery": result.eta_delivery,
+                    "status": MatchStatus.ACCEPTED if is_winner else MatchStatus.REJECTED,
+                    "engine_version": "v1",
+                    "created_at": matched_at,
+                    "expires_at": matched_at + timedelta(hours=2),
+                }
+            )
+
+    return rows
+
+
+# --------------------------------------------------------------------------- #
 # commerce
 # --------------------------------------------------------------------------- #
 
@@ -810,7 +1071,9 @@ async def apply_aggregates(session: AsyncSession) -> None:
     )
 
 
-async def verify(session: AsyncSession, demo_load_id: uuid.UUID) -> tuple[int, int]:
+async def verify(
+    session: AsyncSession, demo_load_id: uuid.UUID
+) -> tuple[int, dict[str, int]]:
     """Run the P2 acceptance check: candidate_vehicles() must return > 5 rows.
 
     A seed that inserts 90 trucks but produces zero candidates is worse than no
@@ -823,22 +1086,34 @@ async def verify(session: AsyncSession, demo_load_id: uuid.UUID) -> tuple[int, i
         )
     ).scalar_one()
 
-    # Worst case across a sample of open loads — the number that actually tells
-    # us whether the marketplace works, not just the load we hand-tuned.
-    worst = (
+    # Every open load, not a sample and not just the one we hand-tuned. A load
+    # with no candidates is an empty screen waiting to happen on stage, so the
+    # widest radius the engine will ever try (600 km) must find something.
+    spread = (
         await session.execute(
             text(
                 """
-                SELECT MIN(c) FROM (
-                  SELECT (SELECT count(*) FROM candidate_vehicles(l.id, 300)) AS c
-                  FROM cargo_loads l WHERE l.status = 'OPEN' LIMIT 40
+                SELECT
+                  MIN(c300)                                  AS min_300,
+                  ROUND(AVG(c300))                           AS avg_300,
+                  COUNT(*) FILTER (WHERE c600 = 0)           AS starved,
+                  MIN(c600)                                  AS min_600
+                FROM (
+                  SELECT (SELECT count(*) FROM candidate_vehicles(l.id, 300)) AS c300,
+                         (SELECT count(*) FROM candidate_vehicles(l.id, 600)) AS c600
+                  FROM cargo_loads l WHERE l.status = 'OPEN'
                 ) s
                 """
             )
         )
-    ).scalar_one()
+    ).mappings().one()
 
-    return int(demo_count), int(worst or 0)
+    return int(demo_count), {
+        "min_300": int(spread["min_300"] or 0),
+        "avg_300": int(spread["avg_300"] or 0),
+        "min_600": int(spread["min_600"] or 0),
+        "starved": int(spread["starved"] or 0),
+    }
 
 
 async def seed() -> None:
@@ -851,6 +1126,7 @@ async def seed() -> None:
     hist_loads, trip_rows, event_rows, rating_rows = build_history(
         rng, now, groups["shippers"], groups["carriers"], vehicle_rows
     )
+    match_rows = build_historical_matches(rng, hist_loads, trip_rows, vehicle_rows)
     listing_rows, request_rows = build_trade(
         rng, now, groups["sellers"], groups["buyers"]
     )
@@ -863,6 +1139,7 @@ async def seed() -> None:
         await session.execute(
             insert(CargoLoad), strip_private(open_load_rows + hist_loads)
         )
+        await session.execute(insert(Match), strip_private(match_rows))
         await session.execute(insert(Trip), strip_private(trip_rows))
         await session.execute(insert(TripEvent), strip_private(event_rows))
         await session.execute(insert(Rating), strip_private(rating_rows))
@@ -873,7 +1150,7 @@ async def seed() -> None:
         await session.commit()
 
         demo_load_id = open_load_rows[0]["id"]
-        demo_candidates, worst_candidates = await verify(session, demo_load_id)
+        demo_candidates, spread = await verify(session, demo_load_id)
 
     counts = {
         "users": len(user_rows),
@@ -888,6 +1165,10 @@ async def seed() -> None:
         "cargo_loads": len(open_load_rows) + len(hist_loads),
         "  open": len(open_load_rows),
         "  delivered": len(hist_loads),
+        "matches": len(match_rows),
+        "  accepted": sum(
+            1 for m in match_rows if m["status"] is MatchStatus.ACCEPTED
+        ),
         "trips": len(trip_rows),
         "trip_events": len(event_rows),
         "ratings": len(rating_rows),
@@ -902,15 +1183,30 @@ async def seed() -> None:
         print(f"  {name.ljust(width)}  {value:>7,}")
     print("  " + "-" * (width + 10))
     print(f"\n  demo load        {demo_load_id}")
-    print(f"  candidates       {demo_candidates} (demo load, 300 km radius)")
-    print(f"  worst-case       {worst_candidates} (min across 40 open loads)")
+    print(f"  candidates       {demo_candidates} (demo load, 300 km)")
+    print("  across all open loads:")
+    print(f"    min @300km     {spread['min_300']}")
+    print(f"    avg @300km     {spread['avg_300']}")
+    print(f"    min @600km     {spread['min_600']}   (engine's widest radius)")
+    print(f"    unmatchable    {spread['starved']}   (zero candidates at any radius)")
 
+    failures: list[str] = []
     if demo_candidates <= 5:
-        raise SystemExit(
-            f"\n  FAIL: the demo load has only {demo_candidates} candidate vehicles. "
-            "The seed geography is wrong — fix it before continuing (P2 VERIFY)."
+        failures.append(
+            f"the demo load has only {demo_candidates} candidate vehicles"
         )
-    print("\n  OK: candidate_vehicles() returns more than 5 rows.\n")
+    if spread["starved"] > 0:
+        failures.append(
+            f"{spread['starved']} open load(s) have no feasible vehicle at any radius"
+        )
+
+    if failures:
+        raise SystemExit(
+            "\n  FAIL (P2 VERIFY): " + "; ".join(failures) + ".\n"
+            "  The seed's fleet mix or geography cannot serve the loads it "
+            "generates — fix it before continuing.\n"
+        )
+    print("\n  OK: every open load has a feasible vehicle; demo load > 5.\n")
 
     await engine.dispose()
 

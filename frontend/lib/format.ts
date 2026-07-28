@@ -58,29 +58,42 @@ export function scoreWidth(score: number): string {
 
 const TASHKENT_TZ = "Asia/Tashkent";
 
-/** Timestamps are stored UTC and always displayed in Tashkent local time. */
-export function formatDateTime(iso: string, locale = "uz-UZ"): string {
+/**
+ * Timestamps are stored UTC and always displayed in Tashkent local time.
+ *
+ * Numeric months, deliberately. `Intl` renders short month names for the `uz`
+ * locale as "M07", which looked like a bug on screen; `28.07 23:36` is
+ * unambiguous in all three languages and fits a dense operational table.
+ */
+function tashkentParts(iso: string): Record<string, string> | null {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(locale, {
+  if (Number.isNaN(date.getTime())) return null;
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: TASHKENT_TZ,
     day: "2-digit",
-    month: "short",
+    month: "2-digit",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-  }).format(date);
+  }).formatToParts(date);
+
+  return Object.fromEntries(
+    parts.filter((part) => part.type !== "literal").map((part) => [part.type, part.value]),
+  );
 }
 
-export function formatDate(iso: string, locale = "uz-UZ"): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: TASHKENT_TZ,
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+export function formatDateTime(iso: string): string {
+  const p = tashkentParts(iso);
+  if (!p) return "—";
+  return `${p.day}.${p.month} ${p.hour}:${p.minute}`;
+}
+
+export function formatDate(iso: string): string {
+  const p = tashkentParts(iso);
+  if (!p) return "—";
+  return `${p.day}.${p.month}.${p.year}`;
 }
 
 /** "2 soat 15 daq" style duration for ETAs. */

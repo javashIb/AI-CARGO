@@ -308,8 +308,14 @@ CREATE OR REPLACE FUNCTION candidate_vehicles(
     -- temperature envelope for reefer cargo
     AND (l.temp_min_c IS NULL OR (v.temp_min_c <= l.temp_min_c AND v.temp_max_c >= l.temp_max_c))
     -- time feasibility: can it physically reach pickup before the window closes?
+    --
+    -- NOTE: CLAUDE.md §6 writes this as make_interval(hours => <expr>), which
+    -- does not compile: make_interval's `hours` parameter is int, and the
+    -- expression is double precision. Casting to int would truncate every
+    -- journey down to whole hours; multiplying by interval '1 hour' keeps the
+    -- fractional part and is otherwise identical.
     AND v.available_from
-        + make_interval(hours => (ST_Distance(v.current_location, l.pickup_location)/1000*1.32/60))
+        + ((ST_Distance(v.current_location, l.pickup_location)/1000*1.32/60) * interval '1 hour')
         <= l.pickup_until
 $$;
 """
@@ -344,15 +350,31 @@ DROP_ENUMS = [
 ]
 
 
+def run_block(block: str) -> None:
+    """Execute a multi-statement DDL block one statement at a time.
+
+    asyncpg sends everything through the extended query protocol, which rejects
+    "multiple commands into a prepared statement". None of these blocks contain
+    a semicolon inside a literal or a dollar-quoted body, so splitting on `;`
+    is safe here — `candidate_vehicles()` is executed whole, separately, for
+    exactly that reason.
+    """
+    for statement in block.split(";"):
+        stripped = statement.strip()
+        if stripped:
+            op.execute(stripped)
+
+
 def upgrade() -> None:
-    op.execute(EXTENSIONS)
-    op.execute(ENUMS)
-    op.execute(IDENTITY)
-    op.execute(VEHICLES)
-    op.execute(LOADS)
-    op.execute(AI_OUTPUT)
-    op.execute(EXECUTION)
-    op.execute(COMMERCE)
+    run_block(EXTENSIONS)
+    run_block(ENUMS)
+    run_block(IDENTITY)
+    run_block(VEHICLES)
+    run_block(LOADS)
+    run_block(AI_OUTPUT)
+    run_block(EXECUTION)
+    run_block(COMMERCE)
+    # Single CREATE FUNCTION with a dollar-quoted body — never split this.
     op.execute(CANDIDATE_VEHICLES)
 
 

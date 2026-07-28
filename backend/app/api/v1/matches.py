@@ -146,13 +146,16 @@ async def run_trade_match(
 ) -> dict[str, Any]:
     quotes = await match_trade(session, request_id, top_n=top_n)
 
-    # The counterfactual a buyer would pick on their own: cheapest goods,
-    # transport figured out afterwards.
-    cheapest_goods = min(quotes, key=lambda q: q.unit_price_uzs) if quotes else None
+    # The counterfactual is "buy from the nearest seller and sort out transport
+    # afterwards" — that is what a buyer without the platform actually does.
+    # (Cheapest *goods* is the wrong baseline: for high-value freight like
+    # cotton, transport is under 1% of landed cost, so the cheapest goods are
+    # almost always the cheapest landed too and the comparison reads as zero.)
+    nearest = min(quotes, key=lambda q: q.distance_km) if quotes else None
     best_landed = min(quotes, key=lambda q: q.total_landed_uzs) if quotes else None
     saving = (
-        cheapest_goods.total_landed_uzs - best_landed.total_landed_uzs
-        if cheapest_goods and best_landed
+        nearest.total_landed_uzs - best_landed.total_landed_uzs
+        if nearest and best_landed
         else 0
     )
 
@@ -161,13 +164,22 @@ async def run_trade_match(
         "quotes": [quote.as_dict() for quote in quotes],
         "count": len(quotes),
         "comparison": {
-            "naive_cheapest_goods_landed_uzs": cheapest_goods.total_landed_uzs
-            if cheapest_goods
-            else None,
-            "bundled_best_landed_uzs": best_landed.total_landed_uzs
-            if best_landed
-            else None,
+            "naive_nearest_seller": {
+                "city": nearest.city if nearest else None,
+                "distance_km": round(nearest.distance_km, 1) if nearest else None,
+                "landed_uzs": nearest.total_landed_uzs if nearest else None,
+            },
+            "bundled_best": {
+                "city": best_landed.city if best_landed else None,
+                "distance_km": round(best_landed.distance_km, 1) if best_landed else None,
+                "landed_uzs": best_landed.total_landed_uzs if best_landed else None,
+            },
             "saving_uzs": saving,
+            "saving_pct": round(
+                saving / nearest.total_landed_uzs * 100.0, 2
+            )
+            if nearest and nearest.total_landed_uzs
+            else 0.0,
         },
     }
 
@@ -178,8 +190,11 @@ async def run_trade_match(
     summary="Fleet-wide optimisation: greedy vs globally optimal",
     description=(
         "Scores every open load against every feasible truck, then solves the "
-        "assignment problem with the Hungarian algorithm. Reports total empty "
-        "kilometres under first-come-first-served allocation versus the optimum."
+        "assignment problem with the Hungarian algorithm. `improvement_pct` "
+        "compares deadhead **per placed load**, because greedy silently strands "
+        "loads it cannot fit and comparing raw totals would measure different "
+        "amounts of freight. Loads greedy failed to place are reported via "
+        "`greedy_assigned_count` versus `assigned_count`."
     ),
 )
 async def run_optimizer(

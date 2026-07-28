@@ -230,6 +230,15 @@ async def impact(
             "empty_km_formula": (
                 "road(vehicle→home) − (deadhead + road(dropoff→home)), floored at 0"
             ),
+            # Stated in the payload so it reaches the screen rather than living
+            # only in a commit message. `score_vs_acceptance` describes seeded
+            # history, not observed field behaviour, and must not be presented
+            # as validation of the engine.
+            "data_basis": (
+                "Figures are computed from the seeded demo dataset. "
+                "score_vs_acceptance reflects simulated history and is a "
+                "demonstration of the metric, not empirical validation."
+            ),
         },
     }
 
