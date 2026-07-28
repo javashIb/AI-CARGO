@@ -33,3 +33,6 @@ npm-debug.log*
 # build artifacts
 dist/
 build/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
