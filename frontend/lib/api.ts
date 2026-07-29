@@ -116,7 +116,19 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
 
   const text = await response.text();
-  const payload: unknown = text ? JSON.parse(text) : null;
+
+  // Not every failure is our error envelope. A crashed worker, a proxy, or an
+  // unhandled exception returns plain text or HTML, and blindly JSON.parsing
+  // it throws a SyntaxError that buries the status code — turning a diagnosable
+  // "503 database unreachable" into a generic "something went wrong".
+  let payload: unknown = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = null;
+    }
+  }
 
   if (!response.ok) {
     if (isApiErrorBody(payload)) {
@@ -127,7 +139,9 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
         payload.error.field,
       );
     }
-    throw new ApiError(response.status, "UNKNOWN_ERROR", response.statusText, null);
+    // Surface whatever the server did say, trimmed — it is usually the reason.
+    const detail = text.trim().slice(0, 200) || response.statusText;
+    throw new ApiError(response.status, `HTTP_${response.status}`, detail, null);
   }
 
   return payload as T;

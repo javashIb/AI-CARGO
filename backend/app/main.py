@@ -6,12 +6,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import api_router
+from app.cache import get_redis
 from app.config import settings
-from app.db import dispose_engine
+from app.db import dispose_engine, engine
 from app.errors import register_exception_handlers
 
 
@@ -48,9 +49,43 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
 
-    @app.get("/health", tags=["meta"], summary="Liveness probe")
-    async def health() -> dict[str, Any]:
-        return {"status": "ok", "demo_mode": settings.demo_mode}
+    @app.get("/health", tags=["meta"], summary="Liveness and dependency probe")
+    async def health(response: Response) -> dict[str, Any]:
+        """Report whether the API can actually serve requests.
+
+        A health check that returns "ok" while the database is unreachable is
+        worse than none — it sends you looking at the frontend when the problem
+        is one missing environment variable. This reports each dependency and
+        answers 503 when the database is down, because without it every route
+        that matters fails.
+        """
+        checks: dict[str, str] = {}
+
+        try:
+            async with engine.connect() as connection:
+                await connection.exec_driver_sql("SELECT 1")
+            checks["database"] = "ok"
+        except Exception as exc:  # noqa: BLE001 — the reason is the payload
+            checks["database"] = f"unreachable: {type(exc).__name__}: {exc}"[:200]
+
+        # Redis is optional: without it matches are recomputed rather than
+        # cached, so it never makes the service unhealthy.
+        try:
+            await get_redis().ping()
+            checks["redis"] = "ok"
+        except Exception:
+            checks["redis"] = "unavailable (caching disabled)"
+
+        healthy = checks["database"] == "ok"
+        if not healthy:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+
+        return {
+            "status": "ok" if healthy else "degraded",
+            "demo_mode": settings.demo_mode,
+            "serverless": settings.serverless,
+            "checks": checks,
+        }
 
     app.include_router(api_router, prefix=settings.api_v1_prefix)
 
