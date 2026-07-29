@@ -1,0 +1,26 @@
+# Runtime dependencies for serverless hosts (Vercel), which read this file
+# rather than pyproject.toml. Keep in sync with the [project] dependencies
+# there — that remains the source of truth for local development and Docker.
+#
+# scipy and numpy are deliberately absent: the assignment solver lives in
+# app/matching/hungarian.py. Together they were ~159 MB against a 250 MB
+# function budget.
+
+fastapi>=0.115,<0.116
+uvicorn[standard]>=0.32,<0.33
+python-multipart>=0.0.12
+websockets>=13.1
+
+sqlalchemy[asyncio]>=2.0.36,<2.1
+asyncpg>=0.30,<0.31
+alembic>=1.14,<1.15
+geoalchemy2>=0.16,<0.17
+shapely>=2.0,<2.1
+
+pydantic>=2.9,<3
+pydantic-settings>=2.6,<3
+
+redis>=5.2,<6
+
+pyjwt>=2.9,<3
+bcrypt>=4.2,<5

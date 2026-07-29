@@ -21,9 +21,12 @@ dependencies = [
     "pydantic-settings>=2.6,<3",
     # cache
     "redis>=5.2,<6",
-    # optimization
-    "numpy>=2.1,<3",
-    "scipy>=1.14,<2",
+    # Optimization is implemented in app/matching/hungarian.py rather than via
+    # scipy. CLAUDE.md §2 specifies scipy.optimize.linear_sum_assignment, and
+    # that is the right dependency for a container — but scipy and numpy are
+    # ~150 MB against a 250 MB serverless function budget, for one function
+    # call. The in-repo solver is the same Jonker-Volgenant algorithm and is
+    # tested against brute-force optima.
     # auth
     "pyjwt>=2.9,<3",
     "bcrypt>=4.2,<5",

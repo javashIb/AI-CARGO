@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { Flame, Star, Truck, X } from "lucide-react";
@@ -53,11 +53,12 @@ export default function MapPage() {
 
   const [selected, setSelected] = useState<VehicleItem | null>(null);
   const [heatmap, setHeatmap] = useState(false);
+  const [live, setLive] = useState(false);
   // A carrier cares about their own trucks first; a shipper wants the whole
   // market. Same screen, different default.
   const [mineOnly, setMineOnly] = useState(isCarrier);
 
-  const { data } = useQuery({
+  const { data, refetch } = useQuery({
     queryKey: ["vehicles", "fleet", mineOnly, user?.id],
     queryFn: () =>
       api.get<{ items: VehicleItem[]; count: number }>("/vehicles", {
@@ -78,12 +79,39 @@ export default function MapPage() {
     setSelected(vehicle);
   }, []);
 
+  const handleLiveChange = useCallback((connected: boolean) => {
+    setLive(connected);
+  }, []);
+
+  /**
+   * Keep the fleet moving where there is no websocket.
+   *
+   * A serverless host cannot hold a socket open or run the position simulator,
+   * so the map steps the fleet itself and refetches. A static map reads as a
+   * screenshot, which is the wrong impression for a live operations view. When
+   * the socket *is* connected something else is already moving the trucks, so
+   * this stays out of the way.
+   */
+  useEffect(() => {
+    if (live) return;
+    const timer = setInterval(() => {
+      void api
+        .post("/demo/advance")
+        .then(() => refetch())
+        .catch(() => {
+          /* demo mode off, or no permission — leave the map static */
+        });
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [live, api, refetch]);
+
   return (
     <div className="relative h-[calc(100dvh-3.25rem)] lg:h-dvh">
       <FleetMap
         vehicles={vehicles}
         showHeatmap={heatmap}
         onSelect={handleSelect}
+        onLiveChange={handleLiveChange}
         className="size-full"
       />
 

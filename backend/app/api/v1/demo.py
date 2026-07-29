@@ -13,6 +13,7 @@ import time
 from typing import Any
 
 from fastapi import APIRouter
+from sqlalchemy import text
 
 from app.api.deps import DbSession
 from app.cache import cache_delete_prefix
@@ -50,6 +51,82 @@ async def reset(session: DbSession) -> dict[str, Any]:
     elapsed = (time.perf_counter() - started) * 1000.0
     logger.info("demo reset completed in %.0fms", elapsed)
     return {"ok": True, "elapsed_ms": round(elapsed, 1)}
+
+
+#: Kilometres a vehicle advances per call. Matches the standalone simulator's
+#: per-tick step so the two runtimes look the same on screen.
+ADVANCE_KM = 3.5
+
+#: Within this distance of its target, a vehicle has arrived and turns around —
+#: otherwise the map slowly fills up with parked trucks.
+ARRIVAL_KM = 8.0
+
+
+@router.post(
+    "/demo/advance",
+    tags=["demo"],
+    summary="Move every travelling vehicle one step along its route",
+    description=(
+        "The serverless equivalent of `python -m app.seed.simulate`. Hosts with "
+        "no long-running processes cannot run the simulator loop, so the live "
+        "map calls this instead and the fleet advances one step per call. "
+        "Written as a single UPDATE so it costs one database round trip."
+    ),
+)
+async def advance(session: DbSession) -> dict[str, Any]:
+    if not settings.demo_mode:
+        raise ForbiddenError("Demo rejimi o'chirilgan", code="DEMO_MODE_DISABLED")
+
+    # En-route vehicles head for their delivery point; everything else heads
+    # home — which is exactly the empty running the product exists to resell.
+    moved = (
+        await session.execute(
+            text(
+                """
+                WITH target AS (
+                    SELECT v.id,
+                           v.current_location::geometry AS pos,
+                           COALESCE(
+                               l.dropoff_location::geometry,
+                               v.home_base::geometry
+                           ) AS dest
+                    FROM vehicles v
+                    LEFT JOIN trips t
+                           ON t.vehicle_id = v.id
+                          AND t.status NOT IN ('DELIVERED', 'CANCELLED')
+                    LEFT JOIN cargo_loads l ON l.id = t.load_id
+                    WHERE v.status IN ('EN_ROUTE', 'RETURNING_EMPTY')
+                      AND v.current_location IS NOT NULL
+                ),
+                stepped AS (
+                    SELECT id,
+                           CASE
+                             -- Arrived: swap ends so the fleet keeps circulating.
+                             WHEN ST_Distance(pos::geography, dest::geography) / 1000.0
+                                  <= :arrival_km
+                               THEN dest
+                             ELSE ST_LineInterpolatePoint(
+                                    ST_MakeLine(pos, dest),
+                                    LEAST(1.0, :step_km /
+                                      (ST_Distance(pos::geography, dest::geography) / 1000.0))
+                                  )
+                           END AS next_pos
+                    FROM target
+                )
+                UPDATE vehicles v
+                   SET current_location = s.next_pos::geography,
+                       location_updated_at = now()
+                  FROM stepped s
+                 WHERE v.id = s.id
+                RETURNING v.id
+                """
+            ),
+            {"step_km": ADVANCE_KM, "arrival_km": ARRIVAL_KM},
+        )
+    ).rowcount
+
+    await session.commit()
+    return {"moved": moved, "step_km": ADVANCE_KM}
 
 
 @router.get("/demo/personas", tags=["demo"], summary="The seeded demo accounts")

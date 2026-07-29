@@ -6,7 +6,9 @@ tested. Everything else in the repo is demo surface; this is the product.
 
 from __future__ import annotations
 
+import itertools
 import math
+import random
 import uuid
 
 import pytest
@@ -23,6 +25,7 @@ from app.matching.geo import (
     interpolate_point,
     road_km,
 )
+from app.matching.hungarian import linear_sum_assignment
 from app.matching.scoring import (
     empty_km_eliminated,
     score_candidate,
@@ -462,6 +465,69 @@ class TestScoreCandidate:
 # --------------------------------------------------------------------------- #
 # Layer 3 — global assignment
 # --------------------------------------------------------------------------- #
+
+
+class TestHungarian:
+    """The in-repo solver replaces scipy, so it has to be proved optimal.
+
+    For small matrices the optimum can be found by brute force, which is an
+    independent check rather than a restatement of the implementation.
+    """
+
+    @staticmethod
+    def _brute_force(cost: list[list[float]]) -> float:
+        rows, cols = len(cost), len(cost[0])
+        best = float("inf")
+        # Assign every row to a distinct column (rows <= cols assumed here).
+        for combo in itertools.permutations(range(cols), rows):
+            total = sum(cost[i][combo[i]] for i in range(rows))
+            best = min(best, total)
+        return best
+
+    def test_matches_brute_force_optimum(self) -> None:
+        rng = random.Random(20260729)
+        for _ in range(40):
+            rows = rng.randint(1, 5)
+            cols = rng.randint(rows, 6)
+            cost = [
+                [round(rng.uniform(0, 10), 3) for _ in range(cols)]
+                for _ in range(rows)
+            ]
+            row_idx, col_idx = linear_sum_assignment(cost)
+            total = sum(cost[r][c] for r, c in zip(row_idx, col_idx, strict=True))
+            assert total == pytest.approx(self._brute_force(cost), abs=1e-9)
+
+    def test_handles_more_rows_than_columns(self) -> None:
+        """Transposed internally; every column must still be used exactly once."""
+        cost = [[4.0, 1.0], [2.0, 3.0], [9.0, 9.0]]
+        row_idx, col_idx = linear_sum_assignment(cost)
+        assert len(row_idx) == 2
+        assert len(set(row_idx)) == 2
+        assert sorted(col_idx) == [0, 1]
+        total = sum(cost[r][c] for r, c in zip(row_idx, col_idx, strict=True))
+        assert total == pytest.approx(3.0)  # rows 1->0 (2.0) and 0->1 (1.0)
+
+    def test_assigns_each_row_and_column_at_most_once(self) -> None:
+        rng = random.Random(7)
+        cost = [[rng.uniform(0, 5) for _ in range(7)] for _ in range(7)]
+        row_idx, col_idx = linear_sum_assignment(cost)
+        assert sorted(row_idx) == list(range(7))
+        assert sorted(col_idx) == list(range(7))
+
+    def test_results_are_sorted_by_row(self) -> None:
+        cost = [[5.0, 1.0, 3.0], [2.0, 8.0, 4.0]]
+        row_idx, _ = linear_sum_assignment(cost)
+        assert row_idx == sorted(row_idx)
+
+    def test_degenerate_shapes_are_safe(self) -> None:
+        assert linear_sum_assignment([]) == ([], [])
+        assert linear_sum_assignment([[]]) == ([], [])
+
+    def test_identical_costs_still_produce_a_full_matching(self) -> None:
+        cost = [[1.0] * 4 for _ in range(4)]
+        row_idx, col_idx = linear_sum_assignment(cost)
+        assert sorted(row_idx) == [0, 1, 2, 3]
+        assert sorted(col_idx) == [0, 1, 2, 3]
 
 
 class TestOptimizeFleet:

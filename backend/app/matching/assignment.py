@@ -17,8 +17,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-import numpy as np
-from scipy.optimize import linear_sum_assignment
+from app.matching.hungarian import linear_sum_assignment
 
 logger = logging.getLogger(__name__)
 
@@ -155,12 +154,12 @@ def optimize_fleet(
         loads, vehicles, scores
     )
 
-    cost = np.full((len(loads), len(vehicles)), INFEASIBLE_COST, dtype=float)
+    cost = [[INFEASIBLE_COST] * len(vehicles) for _ in range(len(loads))]
     for row, load_id in enumerate(loads):
         for col, vehicle_id in enumerate(vehicles):
             pair = scores.get((load_id, vehicle_id))
             if pair is not None:
-                cost[row, col] = 1.0 - pair.score
+                cost[row][col] = 1.0 - pair.score
 
     row_idx, col_idx = linear_sum_assignment(cost)
 
@@ -170,7 +169,7 @@ def optimize_fleet(
     for row, col in zip(row_idx, col_idx, strict=True):
         # Cells left at INFEASIBLE_COST mean the solver had to pad the matrix;
         # they are not real assignments and must not be reported as such.
-        if cost[row, col] >= INFEASIBLE_COST:
+        if cost[row][col] >= INFEASIBLE_COST:
             continue
         load_id = loads[row]
         vehicle_id = vehicles[col]

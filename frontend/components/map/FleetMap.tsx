@@ -60,11 +60,16 @@ export function FleetMap({
   vehicles,
   showHeatmap,
   onSelect,
+  onLiveChange,
   className,
 }: {
   vehicles: VehicleItem[];
   showHeatmap: boolean;
   onSelect: (vehicle: VehicleItem | null) => void;
+  /** Reports whether the realtime socket is carrying positions. Hosts without
+   *  websocket support (serverless) never connect, and the page falls back to
+   *  stepping the fleet over REST instead. */
+  onLiveChange?: (live: boolean) => void;
   className?: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -275,8 +280,15 @@ export function FleetMap({
       socket = new WebSocket(url);
     } catch {
       // Realtime is an enhancement; the REST snapshot already populated the map.
+      onLiveChange?.(false);
       return;
     }
+
+    socket.onopen = () => onLiveChange?.(true);
+    socket.onerror = () => onLiveChange?.(false);
+    socket.onclose = () => {
+      if (!closed) onLiveChange?.(false);
+    };
 
     socket.onmessage = (event) => {
       try {
@@ -300,9 +312,8 @@ export function FleetMap({
     return () => {
       closed = true;
       socket?.close();
-      void closed;
     };
-  }, [ready]);
+  }, [ready, onLiveChange]);
 
   // --- interpolate markers toward their targets ---------------------------
   useEffect(() => {
