@@ -2,7 +2,11 @@
 name = "yukai-api"
 version = "0.1.0"
 description = "YUKAI — AI freight marketplace for Uzbekistan"
-requires-python = ">=3.11,<3.12"
+# 3.11 is what CLAUDE.md §2 specifies and what the Docker image pins. The upper
+# bound is 3.13 rather than 3.12 because serverless hosts choose the interpreter
+# for you — Vercel offers 3.12 — and a hard pin fails the build before a line of
+# code runs. The suite is verified on both.
+requires-python = ">=3.11,<3.13"
 
 dependencies = [
     # web
