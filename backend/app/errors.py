@@ -7,12 +7,17 @@ Wire format (CLAUDE.md §7):
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class AppError(Exception):
@@ -86,6 +91,27 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content=error_body("VALIDATION_ERROR", message, field),
+        )
+
+    @app.exception_handler(Exception)
+    async def _unhandled(_: Request, exc: Exception) -> JSONResponse:
+        """Anything not otherwise handled still leaves through the envelope.
+
+        Without this the client gets a bare `Internal Server Error` with no
+        code and no reason, and the only way to learn anything is to read the
+        host's logs. Callers can at least branch on the code, and in demo mode
+        the exception type is included — the alternative is a screen that says
+        "something went wrong" while the actual cause is a missing table.
+        """
+        logger.exception("unhandled exception", exc_info=exc)
+        detail = (
+            f"{type(exc).__name__}: {exc}"[:300]
+            if (settings.debug or settings.demo_mode)
+            else "An unexpected error occurred"
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content=error_body("INTERNAL_ERROR", detail),
         )
 
     @app.exception_handler(StarletteHTTPException)

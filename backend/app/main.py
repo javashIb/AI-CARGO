@@ -64,7 +64,26 @@ def create_app() -> FastAPI:
         try:
             async with engine.connect() as connection:
                 await connection.exec_driver_sql("SELECT 1")
-            checks["database"] = "ok"
+                # Reachable is not the same as usable. A fresh managed database
+                # accepts connections happily and then fails every query,
+                # because nobody has run the migrations against it yet.
+                schema = await connection.exec_driver_sql(
+                    "SELECT to_regclass('public.users')"
+                )
+                if schema.scalar() is None:
+                    checks["database"] = (
+                        "connected, but no schema — run `alembic upgrade head`"
+                    )
+                else:
+                    seeded = await connection.exec_driver_sql(
+                        "SELECT count(*) FROM users"
+                    )
+                    count = seeded.scalar() or 0
+                    checks["database"] = (
+                        "ok"
+                        if count
+                        else "schema present but empty — run `python -m app.seed.seed`"
+                    )
         except Exception as exc:  # noqa: BLE001 — the reason is the payload
             checks["database"] = f"unreachable: {type(exc).__name__}: {exc}"[:200]
 
