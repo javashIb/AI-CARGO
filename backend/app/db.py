@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from typing import Any
+from urllib.parse import urlparse
 
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -14,6 +15,30 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 
 from app.config import settings
+
+#: Hosts we treat as a local database — everything else is a managed provider.
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "postgres", "db", "database"}
+
+
+def database_host() -> str:
+    """`host:port` of the configured database, with credentials stripped.
+
+    Safe to log and to expose on the health endpoint: without it, "cannot reach
+    the database" gives no clue whether the URL is wrong or the server is down.
+    """
+    parsed = urlparse(settings.database_url)
+    return f"{parsed.hostname or '?'}:{parsed.port or 5432}"
+
+
+def _needs_tls() -> bool:
+    """Managed Postgres requires TLS; a container on the compose network does not.
+
+    This matters because provider URLs carry `?sslmode=require`, which asyncpg
+    does not accept as a query parameter — it is stripped during config
+    normalisation, and without re-enabling TLS here the connection is refused.
+    """
+    host = (urlparse(settings.database_url).hostname or "").lower()
+    return host not in LOCAL_HOSTS
 
 
 def _engine_options() -> dict[str, Any]:
@@ -32,15 +57,28 @@ def _engine_options() -> dict[str, Any]:
     DATABASE_URL at that and prepared-statement caching must be off, which
     `statement_cache_size=0` handles.
     """
+    connect_args: dict[str, Any] = {}
+    if _needs_tls():
+        connect_args["ssl"] = "require"
+
     if not settings.serverless:
-        return {"pool_pre_ping": True, "pool_size": 10, "max_overflow": 20}
+        return {
+            "pool_pre_ping": True,
+            "pool_size": 10,
+            "max_overflow": 20,
+            "connect_args": connect_args,
+        }
 
     return {
         "poolclass": NullPool,
         # asyncpg caches prepared statements per connection; through a
         # transaction-pooling proxy the connection underneath changes between
         # statements and the cache goes stale.
-        "connect_args": {"statement_cache_size": 0, "prepared_statement_cache_size": 0},
+        "connect_args": {
+            **connect_args,
+            "statement_cache_size": 0,
+            "prepared_statement_cache_size": 0,
+        },
     }
 
 

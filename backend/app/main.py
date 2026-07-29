@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1 import api_router
 from app.cache import get_redis
 from app.config import settings
-from app.db import dispose_engine, engine
+from app.db import database_host, dispose_engine, engine
 from app.errors import register_exception_handlers
 
 
@@ -84,6 +84,11 @@ def create_app() -> FastAPI:
             "status": "ok" if healthy else "degraded",
             "demo_mode": settings.demo_mode,
             "serverless": settings.serverless,
+            # Host only, never credentials. If this reads "postgres:5432" in a
+            # deployment, DATABASE_URL was never set and the app fell back to
+            # the compose default — which is the single most common cause of a
+            # backend that boots but cannot serve anything.
+            "database_host": database_host(),
             "checks": checks,
         }
 
