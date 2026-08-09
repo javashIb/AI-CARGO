@@ -27,6 +27,10 @@ class OtpVerifyIn(BaseModel):
     )
     phone: str = Field(min_length=7, max_length=20)
     code: str = Field(min_length=4, max_length=8)
+    #: Which side of the marketplace the caller is joining, chosen during
+    #: onboarding. Applied only when this call *creates* the account — an
+    #: existing user's roles are never changed by signing in again.
+    role: str | None = Field(default=None, max_length=20)
 
 
 class RefreshIn(BaseModel):

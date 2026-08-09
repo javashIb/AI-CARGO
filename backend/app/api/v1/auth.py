@@ -77,7 +77,9 @@ async def otp_request(payload: OtpRequestIn, session: DbSession) -> OtpRequestOu
 async def otp_verify(
     payload: OtpVerifyIn, session: DbSession, response: Response
 ) -> TokenPairOut:
-    user, _created = await verify_otp(session, payload.phone, payload.code)
+    user, _created = await verify_otp(
+        session, payload.phone, payload.code, role=payload.role
+    )
     tokens = issue_tokens(user)
     _set_refresh_cookie(response, tokens["refresh_token"])
     return TokenPairOut(**tokens, user=UserOut(**serialize_user(user)))

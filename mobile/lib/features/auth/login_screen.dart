@@ -103,8 +103,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     try {
-      final user =
-          await ref.read(authRepositoryProvider).verifyCode('+$_digits', code);
+      // Without this the account is created with the server's default role and
+      // a driver who chose "Driver" lands on the shipper dashboard, unable to
+      // register a vehicle at all.
+      final preferred = await ref.read(tokenStoreProvider).readPreferredRole();
+      final user = await ref
+          .read(authRepositoryProvider)
+          .verifyCode('+$_digits', code, role: preferred);
       if (!mounted) return;
       ref.read(authProvider.notifier).signedIn(user);
       context.go('/home');

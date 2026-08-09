@@ -33,10 +33,17 @@ class AuthRepository {
     );
   }
 
-  Future<AppUser> verifyCode(String phone, String code) async {
+  /// Redeem a code. [role] is the side of the marketplace chosen during
+  /// onboarding; the server applies it only when this call creates the account,
+  /// so signing in again never rewrites an existing user's roles.
+  Future<AppUser> verifyCode(String phone, String code, {String? role}) async {
     final json = await _api.post<Map<String, dynamic>>(
       '/auth/otp/verify',
-      body: {'phone': phone, 'code': code},
+      body: {
+        'phone': phone,
+        'code': code,
+        if (role != null && role != 'GUEST') 'role': role,
+      },
       authenticated: false,
     );
     await _persist(json);

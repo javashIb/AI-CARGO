@@ -241,8 +241,31 @@ async def request_otp(session: AsyncSession, raw_phone: str) -> dict[str, Any]:
     }
 
 
+#: Roles a person may choose for themselves at signup. These are sides of a
+#: marketplace, not privileges. ADMIN is deliberately absent: it grants the
+#: power to approve drivers, and must only ever be granted by another admin.
+SELF_ASSIGNABLE_ROLES = {
+    UserRole.SHIPPER,
+    UserRole.CARRIER,
+    UserRole.LOGISTICIAN,
+    UserRole.BUYER,
+    UserRole.SELLER,
+}
+
+
+def _requested_role(raw: str | None) -> UserRole:
+    """Map the app's onboarding choice onto a role, defaulting to SHIPPER."""
+    if raw is None:
+        return UserRole.SHIPPER
+    try:
+        role = UserRole(raw.upper())
+    except ValueError:
+        return UserRole.SHIPPER
+    return role if role in SELF_ASSIGNABLE_ROLES else UserRole.SHIPPER
+
+
 async def verify_otp(
-    session: AsyncSession, raw_phone: str, code: str
+    session: AsyncSession, raw_phone: str, code: str, *, role: str | None = None
 ) -> tuple[User, bool]:
     """Redeem a code, creating the account on first successful login.
 
@@ -293,7 +316,7 @@ async def verify_otp(
         user = User(
             phone=phone,
             full_name="Yangi foydalanuvchi",
-            roles=[UserRole.SHIPPER],
+            roles=[_requested_role(role)],
             locale="uz",
         )
         session.add(user)

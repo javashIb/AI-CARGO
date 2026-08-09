@@ -44,6 +44,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     return Scaffold(
       body: IndexedStack(
         index: index,
+        // Expand, not the default loose fit. Each tab is a Scaffold, and under
+        // loose constraints its body collapsed to zero height — the app bar
+        // still drew, so every tab looked like it had loaded and then rendered
+        // nothing at all.
+        sizing: StackFit.expand,
         children: [for (final tab in tabs) tab.screen],
       ),
       bottomNavigationBar: NavigationBar(
@@ -79,7 +84,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           _Tab(l.navHome, Icons.dashboard_outlined, Icons.dashboard, const DriverDashboard()),
           _Tab(l.navSearch, Icons.search, Icons.search, const LoadsScreen()),
           _Tab(l.navTrips, Icons.route_outlined, Icons.route, const TripsScreen(scope: 'carrier')),
-          _Tab(l.navNotifications, Icons.notifications_outlined, Icons.notifications,
+          _Tab(l.navAlerts, Icons.notifications_outlined, Icons.notifications,
               const NotificationsScreen(embedded: true)),
           _Tab(l.navProfile, Icons.person_outline, Icons.person,
               const ProfileScreen(embedded: true)),
@@ -89,7 +94,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           _Tab(l.navCargo, Icons.inventory_2_outlined, Icons.inventory_2, const LoadsScreen()),
           _Tab(l.navTrucks, Icons.local_shipping_outlined, Icons.local_shipping,
               const ListingsScreen(embedded: true)),
-          _Tab(l.navNotifications, Icons.notifications_outlined, Icons.notifications,
+          _Tab(l.navAlerts, Icons.notifications_outlined, Icons.notifications,
               const NotificationsScreen(embedded: true)),
           _Tab(l.navProfile, Icons.person_outline, Icons.person,
               const ProfileScreen(embedded: true)),
@@ -99,7 +104,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           _Tab(l.navTrucks, Icons.local_shipping_outlined, Icons.local_shipping,
               const ListingsScreen(embedded: true)),
           _Tab(l.navTrips, Icons.radar_outlined, Icons.radar, const TripsScreen(scope: 'shipper')),
-          _Tab(l.navNotifications, Icons.notifications_outlined, Icons.notifications,
+          _Tab(l.navAlerts, Icons.notifications_outlined, Icons.notifications,
               const NotificationsScreen(embedded: true)),
           _Tab(l.navProfile, Icons.person_outline, Icons.person,
               const ProfileScreen(embedded: true)),

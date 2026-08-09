@@ -231,6 +231,24 @@ abstract class L {
   /// **'Yuk va transportni AI yordamida bog\'laymiz'**
   String get onboardingSubtitle;
 
+  /// No description provided for @introFindWork.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yo\'nalishingizdagi yuklarni toping'**
+  String get introFindWork;
+
+  /// No description provided for @introBackhaul.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qaytish yo\'lini bo\'sh bosib o\'tmang'**
+  String get introBackhaul;
+
+  /// No description provided for @introVerified.
+  ///
+  /// In uz, this message translates to:
+  /// **'Barcha haydovchilar hujjatlari tekshiriladi'**
+  String get introVerified;
+
   /// No description provided for @chooseLanguage.
   ///
   /// In uz, this message translates to:
@@ -428,6 +446,12 @@ abstract class L {
   /// In uz, this message translates to:
   /// **'Bildirishnomalar'**
   String get navNotifications;
+
+  /// No description provided for @navAlerts.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xabarlar'**
+  String get navAlerts;
 
   /// No description provided for @navProfile.
   ///

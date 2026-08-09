@@ -76,6 +76,15 @@ class LEn extends L {
   String get onboardingSubtitle => 'Matching cargo and trucks with AI';
 
   @override
+  String get introFindWork => 'Find cargo already going your way';
+
+  @override
+  String get introBackhaul => 'Stop driving the return leg empty';
+
+  @override
+  String get introVerified => 'Every driver\'s documents are checked';
+
+  @override
   String get chooseLanguage => 'Choose your language';
 
   @override
@@ -178,6 +187,9 @@ class LEn extends L {
 
   @override
   String get navNotifications => 'Notifications';
+
+  @override
+  String get navAlerts => 'Alerts';
 
   @override
   String get navProfile => 'Profile';

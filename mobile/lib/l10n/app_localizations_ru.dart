@@ -77,6 +77,15 @@ class LRu extends L {
   String get onboardingSubtitle => 'Соединяем грузы и транспорт с помощью ИИ';
 
   @override
+  String get introFindWork => 'Находите грузы по вашему маршруту';
+
+  @override
+  String get introBackhaul => 'Не возвращайтесь порожняком';
+
+  @override
+  String get introVerified => 'Документы всех водителей проверяются';
+
+  @override
   String get chooseLanguage => 'Выберите язык';
 
   @override
@@ -179,6 +188,9 @@ class LRu extends L {
 
   @override
   String get navNotifications => 'Уведомления';
+
+  @override
+  String get navAlerts => 'Уведомл.';
 
   @override
   String get navProfile => 'Профиль';

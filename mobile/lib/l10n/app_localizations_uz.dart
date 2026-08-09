@@ -78,6 +78,15 @@ class LUz extends L {
       'Yuk va transportni AI yordamida bog\'laymiz';
 
   @override
+  String get introFindWork => 'Yo\'nalishingizdagi yuklarni toping';
+
+  @override
+  String get introBackhaul => 'Qaytish yo\'lini bo\'sh bosib o\'tmang';
+
+  @override
+  String get introVerified => 'Barcha haydovchilar hujjatlari tekshiriladi';
+
+  @override
   String get chooseLanguage => 'Tilni tanlang';
 
   @override
@@ -180,6 +189,9 @@ class LUz extends L {
 
   @override
   String get navNotifications => 'Bildirishnomalar';
+
+  @override
+  String get navAlerts => 'Xabarlar';
 
   @override
   String get navProfile => 'Profil';
