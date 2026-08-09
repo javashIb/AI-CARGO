@@ -1,0 +1,54 @@
+name: ai_cargo
+description: "AI-CARGO — AI freight marketplace for Uzbekistan"
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State. Riverpod over Bloc: the app is mostly server state behind a cache,
+  # and Riverpod's async providers express "loading / data / error" without a
+  # bloc, an event and three states per screen.
+  flutter_riverpod: ^2.6.1
+
+  # Networking. Dio for interceptors — the access token is 15 minutes long, so
+  # transparent refresh-and-retry is not optional.
+  dio: ^5.7.0
+
+  # Tokens live in the Keychain / EncryptedSharedPreferences, never in
+  # SharedPreferences: a refresh token is valid for 30 days.
+  flutter_secure_storage: ^9.2.2
+  shared_preferences: ^2.3.3
+
+  intl: ^0.20.2
+  go_router: ^14.6.1
+
+  # Documents: pick, compress, upload. Compression matters — a raw camera JPEG
+  # is 3–6 MB and the API proxies uploads through a serverless function.
+  image_picker: ^1.1.2
+  flutter_image_compress: ^2.3.0
+  path_provider: ^2.1.5
+
+  # Map. flutter_map + CARTO raster tiles, matching the web app's choice of a
+  # style that needs no API key.
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+
+  geolocator: ^13.0.2
+  cached_network_image: ^3.4.1
+  url_launcher: ^6.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  generate: true

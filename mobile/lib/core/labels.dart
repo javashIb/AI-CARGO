@@ -1,0 +1,170 @@
+import 'package:flutter/widgets.dart';
+
+import '../l10n/app_localizations.dart';
+import '../shared/widgets.dart';
+import 'models/models.dart';
+
+/// Wire values translated into the user's language.
+///
+/// The backend speaks in stable uppercase codes — `TENT`, `IN_TRANSIT`,
+/// `APPROVED` — and never in a language. That is deliberate: it means a new
+/// locale is a change here and in the ARB files only, with no server release,
+/// and it means these labels are available offline.
+class Labels {
+  const Labels._();
+
+  static String vehicleType(BuildContext context, String? wire) {
+    final l = L.of(context);
+    return switch (wire) {
+      'TENT' => l.vTypeTENT,
+      'REEFER' => l.vTypeREEFER,
+      'FLATBED' => l.vTypeFLATBED,
+      'TANKER' => l.vTypeTANKER,
+      'CONTAINER' => l.vTypeCONTAINER,
+      'DUMP' => l.vTypeDUMP,
+      'BOX' => l.vTypeBOX,
+      'LOWBOY' => l.vTypeLOWBOY,
+      'ISOTHERMAL' => l.vTypeISOTHERMAL,
+      'VAN' => l.vTypeVAN,
+      'PLATFORM' => l.vTypePLATFORM,
+      _ => l.vTypeOTHER,
+    };
+  }
+
+  /// Every body type the backend accepts, in the order a driver scans them —
+  /// commonest first, `OTHER` last.
+  static const vehicleTypes = [
+    'TENT',
+    'REEFER',
+    'ISOTHERMAL',
+    'FLATBED',
+    'PLATFORM',
+    'CONTAINER',
+    'BOX',
+    'VAN',
+    'TANKER',
+    'DUMP',
+    'LOWBOY',
+    'OTHER',
+  ];
+
+  static String cargoType(BuildContext context, String? wire) {
+    final l = L.of(context);
+    return switch (wire) {
+      'PERISHABLE' => l.cargoPERISHABLE,
+      'FRAGILE' => l.cargoFRAGILE,
+      'HAZARDOUS' => l.cargoHAZARDOUS,
+      'BULK' => l.cargoBULK,
+      'LIQUID' => l.cargoLIQUID,
+      'OVERSIZED' => l.cargoOVERSIZED,
+      'LIVESTOCK' => l.cargoLIVESTOCK,
+      _ => l.cargoGENERAL,
+    };
+  }
+
+  static const cargoTypes = [
+    'GENERAL',
+    'PERISHABLE',
+    'FRAGILE',
+    'BULK',
+    'LIQUID',
+    'HAZARDOUS',
+    'OVERSIZED',
+    'LIVESTOCK',
+  ];
+
+  static String document(BuildContext context, DocumentKind kind) {
+    final l = L.of(context);
+    return switch (kind) {
+      DocumentKind.vehiclePhoto => l.docVehiclePhoto,
+      DocumentKind.techPassportFront => l.docTechPassportFront,
+      DocumentKind.techPassportBack => l.docTechPassportBack,
+      DocumentKind.driverLicense => l.docDriverLicense,
+      DocumentKind.other => l.docOther,
+    };
+  }
+
+  static String verification(BuildContext context, VerificationStatus status) {
+    final l = L.of(context);
+    return switch (status) {
+      VerificationStatus.draft => l.verificationStatusDraft,
+      VerificationStatus.pending => l.verificationStatusPending,
+      VerificationStatus.approved => l.verificationStatusApproved,
+      VerificationStatus.rejected => l.verificationStatusRejected,
+      VerificationStatus.suspended => l.verificationStatusSuspended,
+    };
+  }
+
+  static StatusTone verificationTone(VerificationStatus status) => switch (status) {
+        VerificationStatus.approved => StatusTone.positive,
+        VerificationStatus.pending => StatusTone.warning,
+        VerificationStatus.rejected => StatusTone.negative,
+        VerificationStatus.suspended => StatusTone.negative,
+        VerificationStatus.draft => StatusTone.neutral,
+      };
+
+  static String tripStatus(BuildContext context, String? wire) {
+    final l = L.of(context);
+    return switch (wire) {
+      'AT_PICKUP' => l.tripStatusAT_PICKUP,
+      'LOADED' => l.tripStatusLOADED,
+      'IN_TRANSIT' => l.tripStatusIN_TRANSIT,
+      'AT_DROPOFF' => l.tripStatusAT_DROPOFF,
+      'DELIVERED' => l.tripStatusDELIVERED,
+      'CANCELLED' => l.tripStatusCANCELLED,
+      _ => l.tripStatusASSIGNED,
+    };
+  }
+
+  static StatusTone tripTone(String? wire) => switch (wire) {
+        'DELIVERED' => StatusTone.positive,
+        'CANCELLED' => StatusTone.negative,
+        'IN_TRANSIT' || 'LOADED' => StatusTone.info,
+        _ => StatusTone.warning,
+      };
+
+  /// The next state a driver can move a trip into.
+  ///
+  /// The server owns the state machine; this only offers the one step that will
+  /// be accepted, so the driver is never shown a button that returns an error.
+  static String? nextTripStatus(String current) => switch (current) {
+        'ASSIGNED' => 'AT_PICKUP',
+        'AT_PICKUP' => 'LOADED',
+        'LOADED' => 'IN_TRANSIT',
+        'IN_TRANSIT' => 'AT_DROPOFF',
+        'AT_DROPOFF' => 'DELIVERED',
+        _ => null,
+      };
+
+  static String role(BuildContext context, String wire) {
+    final l = L.of(context);
+    return switch (wire) {
+      'CARRIER' => l.roleDriver,
+      'SHIPPER' => l.roleShipper,
+      'LOGISTICIAN' => l.roleLogistician,
+      _ => l.roleGuest,
+    };
+  }
+}
+
+/// Real Uzbek cities with their coordinates, mirroring `backend/app/seed/geo_uz.py`.
+///
+/// Held here rather than fetched because the list is stable, tiny, and needed
+/// on the very first screen — including when the phone has no signal, which in
+/// rural Uzbekistan is a normal condition rather than an edge case.
+const uzCities = <String, (double, double)>{
+  'Tashkent': (41.2995, 69.2401),
+  'Samarkand': (39.6270, 66.9750),
+  'Bukhara': (39.7747, 64.4286),
+  'Namangan': (40.9983, 71.6726),
+  'Andijan': (40.7821, 72.3442),
+  'Nukus': (42.4531, 59.6103),
+  'Fergana': (40.3842, 71.7843),
+  'Qarshi': (38.8606, 65.7847),
+  'Termez': (37.2242, 67.2783),
+  'Urgench': (41.5500, 60.6333),
+  'Navoiy': (40.0844, 65.3792),
+  'Jizzakh': (40.1158, 67.8422),
+  'Guliston': (40.4897, 68.7842),
+  'Khiva': (41.3775, 60.3639),
+};

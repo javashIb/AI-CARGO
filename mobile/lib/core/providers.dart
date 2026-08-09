@@ -1,0 +1,232 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'data/repositories.dart';
+import 'models/models.dart';
+import 'network/api_client.dart';
+import 'storage/token_store.dart';
+
+// --------------------------------------------------------------------------
+// infrastructure
+// --------------------------------------------------------------------------
+
+final tokenStoreProvider = Provider<TokenStore>((ref) => TokenStore());
+
+// The client knows nothing about auth state. AuthController subscribes to it
+// instead — the reverse wiring would make apiClient depend on authProvider,
+// which depends on authRepositoryProvider, which depends on apiClient again.
+final apiClientProvider =
+    Provider<ApiClient>((ref) => ApiClient(tokens: ref.watch(tokenStoreProvider)));
+
+final authRepositoryProvider =
+    Provider<AuthRepository>((ref) => AuthRepository(ref.watch(apiClientProvider)));
+final loadsRepositoryProvider =
+    Provider<LoadsRepository>((ref) => LoadsRepository(ref.watch(apiClientProvider)));
+final vehiclesRepositoryProvider =
+    Provider<VehiclesRepository>((ref) => VehiclesRepository(ref.watch(apiClientProvider)));
+final documentsRepositoryProvider =
+    Provider<DocumentsRepository>((ref) => DocumentsRepository(ref.watch(apiClientProvider)));
+final verificationRepositoryProvider =
+    Provider<VerificationRepository>((ref) => VerificationRepository(ref.watch(apiClientProvider)));
+final listingsRepositoryProvider =
+    Provider<ListingsRepository>((ref) => ListingsRepository(ref.watch(apiClientProvider)));
+final tripsRepositoryProvider =
+    Provider<TripsRepository>((ref) => TripsRepository(ref.watch(apiClientProvider)));
+final notificationsRepositoryProvider =
+    Provider<NotificationsRepository>((ref) => NotificationsRepository(ref.watch(apiClientProvider)));
+final analyticsRepositoryProvider =
+    Provider<AnalyticsRepository>((ref) => AnalyticsRepository(ref.watch(apiClientProvider)));
+
+// --------------------------------------------------------------------------
+// language
+// --------------------------------------------------------------------------
+
+const supportedLocales = [Locale('uz'), Locale('ru'), Locale('en')];
+
+/// The chosen language, or the device's if it is one we speak.
+///
+/// Detected from the device on first launch and changeable at any time, per
+/// the specification. Persisted, so a user who picked Russian on an Uzbek
+/// handset is not reset to Uzbek every launch.
+class LocaleController extends StateNotifier<Locale> {
+  LocaleController(this._store) : super(_deviceDefault()) {
+    _restore();
+  }
+
+  final TokenStore _store;
+
+  static Locale _deviceDefault() {
+    final device = ui.PlatformDispatcher.instance.locale.languageCode;
+    return supportedLocales.any((l) => l.languageCode == device)
+        ? Locale(device)
+        : const Locale('uz');
+  }
+
+  Future<void> _restore() async {
+    final saved = await _store.readLocale();
+    if (saved != null) state = Locale(saved);
+  }
+
+  Future<void> set(Locale locale) async {
+    state = locale;
+    await _store.saveLocale(locale.languageCode);
+  }
+}
+
+final localeProvider = StateNotifierProvider<LocaleController, Locale>(
+  (ref) => LocaleController(ref.watch(tokenStoreProvider)),
+);
+
+// --------------------------------------------------------------------------
+// session
+// --------------------------------------------------------------------------
+
+/// How the app is being used right now.
+enum SessionMode {
+  /// Still deciding — a stored token is being checked.
+  unknown,
+
+  /// No account. Browsing is allowed; acting is not.
+  guest,
+
+  /// Signed in.
+  authenticated,
+}
+
+class AuthState {
+  const AuthState({required this.mode, this.user});
+
+  final SessionMode mode;
+  final AppUser? user;
+
+  bool get isAuthenticated => mode == SessionMode.authenticated && user != null;
+  bool get isGuest => mode == SessionMode.guest;
+
+  /// Which dashboard to show. Guests get the shipper-style browse view, which
+  /// is the one that makes sense without an account.
+  String get role => user?.primaryRole ?? 'GUEST';
+}
+
+class AuthController extends StateNotifier<AuthState> {
+  AuthController(this._repository, this._tokens, ApiClient client)
+      : super(const AuthState(mode: SessionMode.unknown)) {
+    // A refresh token that no longer works means the session is over. Claiming
+    // the callback here, rather than having the client reach into this
+    // provider, is what keeps the dependency pointing one way.
+    client.onSessionExpired = forceSignOut;
+    restore();
+  }
+
+  final AuthRepository _repository;
+  final TokenStore _tokens;
+
+  /// Decide, at launch, whether there is a usable session.
+  ///
+  /// A stored token is not proof of one: it may have been revoked, or the
+  /// account deactivated. The token is exchanged for the live user, and any
+  /// failure drops cleanly to guest rather than to a broken signed-in state.
+  Future<void> restore() async {
+    final token = await _tokens.readAccessToken();
+    if (token == null) {
+      state = const AuthState(mode: SessionMode.guest);
+      return;
+    }
+    try {
+      final user = await _repository.me();
+      state = AuthState(mode: SessionMode.authenticated, user: user);
+    } catch (_) {
+      await _tokens.clearTokens();
+      state = const AuthState(mode: SessionMode.guest);
+    }
+  }
+
+  void signedIn(AppUser user) =>
+      state = AuthState(mode: SessionMode.authenticated, user: user);
+
+  /// Re-read the user, after verification status or profile changes.
+  Future<void> refreshUser() async {
+    if (!state.isAuthenticated) return;
+    try {
+      state = AuthState(mode: SessionMode.authenticated, user: await _repository.me());
+    } catch (_) {
+      // Keep the last good user: a transient failure must not sign anyone out.
+    }
+  }
+
+  void continueAsGuest() => state = const AuthState(mode: SessionMode.guest);
+
+  Future<void> signOut() async {
+    await _tokens.clearTokens();
+    state = const AuthState(mode: SessionMode.guest);
+  }
+
+  /// Called by the API client when the refresh token is dead.
+  void forceSignOut() => state = const AuthState(mode: SessionMode.guest);
+}
+
+final authProvider = StateNotifierProvider<AuthController, AuthState>(
+  (ref) => AuthController(
+    ref.watch(authRepositoryProvider),
+    ref.watch(tokenStoreProvider),
+    ref.watch(apiClientProvider),
+  ),
+);
+
+// --------------------------------------------------------------------------
+// screen data
+// --------------------------------------------------------------------------
+
+final loadQueryProvider = StateProvider<LoadQuery>((ref) => const LoadQuery());
+
+final loadsProvider = FutureProvider.autoDispose<List<CargoLoad>>((ref) async {
+  final auth = ref.watch(authProvider);
+  final query = ref.watch(loadQueryProvider);
+  return ref
+      .watch(loadsRepositoryProvider)
+      .search(query, authenticated: auth.isAuthenticated);
+});
+
+final myLoadsProvider = FutureProvider.autoDispose<List<CargoLoad>>((ref) async {
+  ref.watch(authProvider);
+  return ref
+      .watch(loadsRepositoryProvider)
+      .search(const LoadQuery(status: null, mine: true));
+});
+
+final myVehiclesProvider = FutureProvider.autoDispose<List<Vehicle>>((ref) async {
+  ref.watch(authProvider);
+  return ref.watch(vehiclesRepositoryProvider).mine();
+});
+
+final verificationProvider =
+    FutureProvider.autoDispose<VerificationOverview>((ref) async {
+  ref.watch(authProvider);
+  return ref.watch(verificationRepositoryProvider).overview();
+});
+
+final listingsProvider =
+    FutureProvider.autoDispose.family<List<VehicleListing>, bool>((ref, mine) async {
+  final auth = ref.watch(authProvider);
+  return ref.watch(listingsRepositoryProvider).search(
+        mine: mine,
+        authenticated: auth.isAuthenticated,
+      );
+});
+
+final tripsProvider =
+    FutureProvider.autoDispose.family<List<Trip>, String>((ref, scope) async {
+  ref.watch(authProvider);
+  return ref.watch(tripsRepositoryProvider).list(scope: scope);
+});
+
+final notificationsProvider = FutureProvider.autoDispose<
+    ({List<AppNotification> items, int unread})>((ref) async {
+  ref.watch(authProvider);
+  return ref.watch(notificationsRepositoryProvider).list();
+});
+
+final publicStatsProvider = FutureProvider<Map<String, dynamic>>(
+  (ref) => ref.watch(analyticsRepositoryProvider).public(),
+);

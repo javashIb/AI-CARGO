@@ -1,0 +1,89 @@
+import 'package:ai_cargo/core/format.dart';
+import 'package:ai_cargo/core/models/models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Unit tests for the pure logic the UI depends on.
+///
+/// Widget tests are deliberately absent: every screen in this app is a view
+/// over a live API, so a widget test would be a test of a mock. The parts worth
+/// pinning down are the ones with rules of their own — number formatting the
+/// user reads, and JSON parsing that must survive a payload it does not
+/// recognise.
+void main() {
+  group('Fmt', () {
+    test('groups sums with a narrow no-break space, never a comma', () {
+      // A comma reads as a decimal separator locally and would change the
+      // number by three orders of magnitude. The separator is pinned rather
+      // than taken from intl's locale data, which has changed between versions.
+      const sep = Fmt.groupSeparator;
+      expect(Fmt.uzs(12400000), "12${sep}400${sep}000 so'm");
+      expect(Fmt.uzs(12400000), isNot(contains(',')));
+    });
+
+    test('shortens large sums for dashboard tiles', () {
+      expect(Fmt.uzsShort(2400000), '2.4 mln');
+      expect(Fmt.uzsShort(45000), '45 ming');
+    });
+
+    test('renders tonnes once a load is over 1000 kg', () {
+      expect(Fmt.kg(18000), '18 t');
+      expect(Fmt.kg(850), '850 kg');
+    });
+  });
+
+  group('AppUser', () {
+    test('carrier wins over shipper when an account holds both', () {
+      // The driver view is the more specialised one: a dispatcher who also
+      // ships can switch, but a driver shown a shipper dashboard is lost.
+      final user = AppUser.fromJson(const {
+        'id': '1',
+        'phone': '+998901234567',
+        'full_name': 'Test',
+        'roles': ['SHIPPER', 'CARRIER'],
+        'verification_status': 'APPROVED',
+      });
+      expect(user.primaryRole, 'CARRIER');
+    });
+
+    test('an unknown verification status degrades to draft, not a crash', () {
+      final user = AppUser.fromJson(const {
+        'id': '1',
+        'phone': '+998901234567',
+        'full_name': 'Test',
+        'roles': ['CARRIER'],
+        'verification_status': 'SOMETHING_NEW',
+      });
+      expect(user.verificationStatus, VerificationStatus.draft);
+      expect(user.verificationStatus.canBid, isFalse);
+    });
+  });
+
+  group('CargoLoad', () {
+    test('parses a payload with missing optional fields', () {
+      // A field the app has not been taught about yet must never break a list.
+      final load = CargoLoad.fromJson(const {
+        'id': 'abc',
+        'title': 'Paxta',
+        'pickup_city': 'Tashkent',
+        'dropoff_city': 'Bukhara',
+      });
+      expect(load.id, 'abc');
+      expect(load.routeKm, 0);
+      expect(load.pickup, isNull);
+      expect(load.status, 'OPEN');
+    });
+
+    test('accepts numeric strings, which Postgres NUMERIC serialises as', () {
+      final load = CargoLoad.fromJson(const {
+        'id': 'abc',
+        'title': 't',
+        'pickup_city': 'a',
+        'dropoff_city': 'b',
+        'route_km': '612.40',
+        'volume_m3': '72.00',
+      });
+      expect(load.routeKm, 612.4);
+      expect(load.volumeM3, 72.0);
+    });
+  });
+}

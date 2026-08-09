@@ -1,0 +1,11 @@
+arb-dir: lib/l10n
+template-arb-file: app_uz.arb
+output-localization-file: app_localizations.dart
+output-class: L
+# Uzbek is the template because it is the primary market language and the one
+# the backend's own messages are written in.
+untranslated-messages-file: l10n_missing.json
+# `L.of(context)` returns non-null. The delegate is registered in MaterialApp,
+# so it can never actually be absent, and the nullable default would force a
+# `!` on every one of the ~200 call sites for a case that cannot happen.
+nullable-getter: false

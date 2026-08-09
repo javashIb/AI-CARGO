@@ -39,3 +39,12 @@ build/
 
 # Locally stored document uploads (LocalStorage backend)
 backend/var/
+
+# Flutter
+mobile/build/
+mobile/.dart_tool/
+mobile/l10n_missing.json
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+mobile/android/.gradle/
+mobile/android/local.properties
