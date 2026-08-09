@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
 from app.api.deps import DbSession, OptionalUser, require_roles
+from app.api.examples import in_hours
 from app.errors import NotFoundError
 from app.matching.geo import road_km
 from app.models.enums import CargoType, UserRole, VehicleType
@@ -37,9 +38,11 @@ class LoadCreateIn(BaseModel):
                     "dropoff": {"lat": 39.7747, "lng": 64.4286},
                     "dropoff_address": "Temiryo'l ko'chasi 4, Buxoro",
                     "dropoff_city": "Bukhara",
-                    "pickup_from": "2026-07-29T06:00:00Z",
-                    "pickup_until": "2026-07-29T18:00:00Z",
-                    "deliver_by": "2026-07-31T18:00:00Z",
+                    # Relative to process start — a hand-written date turns the
+                    # documented example into one the API would reject.
+                    "pickup_from": in_hours(18),
+                    "pickup_until": in_hours(30),
+                    "deliver_by": in_hours(78),
                     "budget_min_uzs": 1900000,
                     "budget_max_uzs": 2400000,
                 }

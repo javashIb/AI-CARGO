@@ -25,7 +25,7 @@ from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
-from app.models.enums import UserRole, VerificationStatus, pg_enum
+from app.models.enums import OtpChannel, UserRole, VerificationStatus, pg_enum
 
 if TYPE_CHECKING:
     from app.models.cargo import CargoLoad
@@ -135,6 +135,20 @@ class OtpCode(Base):
     attempts: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, server_default=text("0")
     )
+
+    #: How the code was delivered. The code is still generated and verified
+    #: here — Telegram Gateway is transport only.
+    channel: Mapped[OtpChannel] = mapped_column(
+        pg_enum(OtpChannel, "otp_channel"),
+        nullable=False,
+        server_default=text("'LOG'"),
+    )
+    #: Telegram's handle for the delivery. Kept so a superseded code can be
+    #: revoked rather than left live in someone's Telegram, and so "I never got
+    #: the code" has something to look up.
+    telegram_request_id: Mapped[str | None] = mapped_column(Text)
+    delivery_status: Mapped[str | None] = mapped_column(String(32))
+    delivery_error: Mapped[str | None] = mapped_column(String(64))
 
     __table_args__ = (Index("idx_otp_phone", "phone", text("expires_at DESC")),)
 

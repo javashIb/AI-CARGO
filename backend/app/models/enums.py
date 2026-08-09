@@ -140,6 +140,17 @@ class CurrencyCode(str, enum.Enum):
     USD = "USD"
 
 
+class OtpChannel(str, enum.Enum):
+    """How a one-time code reached its recipient."""
+
+    #: Telegram Gateway's Verification Codes service.
+    TELEGRAM = "TELEGRAM"
+    #: DEMO_MODE: fixed code, returned in the response body.
+    DEMO = "DEMO"
+    #: No delivery configured — the code was written to the log instead.
+    LOG = "LOG"
+
+
 class DevicePlatform(str, enum.Enum):
     ANDROID = "ANDROID"
     IOS = "IOS"

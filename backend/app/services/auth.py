@@ -1,9 +1,16 @@
 """Phone-OTP identity (CLAUDE.md §7).
 
-No SMS provider is integrated — that is on the §1 cut list. The OTP *flow* is
-real (hashed codes, expiry, attempt limits, rate limiting); only delivery is
-stubbed. In DEMO_MODE the code is always `000000` and is returned in the
-response so the login can be driven from stage without a phone.
+The flow is real — hashed codes, expiry, attempt limits, rate limiting, single
+use — and codes are delivered through the Telegram Gateway's Verification Codes
+service when `TELEGRAM_GATEWAY_TOKEN` is set. CLAUDE.md §1 cut the SMS gateway;
+Telegram replaces it for the mobile app, and reaches any Telegram account
+without the recipient first having to start a chat with a bot.
+
+Telegram is transport only. The code is generated and checked here, so none of
+the security properties above depend on a third party.
+
+In DEMO_MODE the code is always `000000` and is returned in the response, so the
+login can be driven from stage without a phone.
 """
 
 from __future__ import annotations
@@ -22,8 +29,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.cache import get_redis
 from app.config import settings
 from app.errors import RateLimitError, UnauthorizedError
-from app.models.enums import UserRole
+from app.models.enums import OtpChannel, UserRole
 from app.models.user import OtpCode, User
+from app.services.telegram_gateway import GatewayError, get_gateway, is_configured
 
 logger = logging.getLogger(__name__)
 
@@ -115,20 +123,61 @@ async def enforce_rate_limit(phone: str) -> None:
 
 
 async def request_otp(session: AsyncSession, raw_phone: str) -> dict[str, Any]:
-    """Issue a one-time code for a phone number."""
+    """Issue a one-time code and deliver it.
+
+    Delivery goes through the Telegram Gateway when a token is configured. The
+    code is still generated, hashed and verified here — see
+    `services/telegram_gateway.py` for why the Gateway's own code-generation
+    mode is deliberately not used.
+
+    Reachability is checked *before* a row is written. A number with no Telegram
+    account otherwise gets a perfectly valid code that goes nowhere, and the
+    user sits in front of an input box with nothing to type.
+    """
     phone = normalize_phone(raw_phone)
     await enforce_rate_limit(phone)
+
+    gateway = get_gateway() if (is_configured() and not settings.demo_mode) else None
+    send_request_id: str | None = None
+    if gateway is not None:
+        # Raises GatewayError, which the router surfaces as TELEGRAM_UNREACHABLE
+        # (422) for a bad number or a 502 for anything on our side.
+        send_request_id = await gateway.check_send_ability(phone)
 
     code = generate_code()
     expires_at = datetime.now(UTC) + timedelta(minutes=OTP_TTL_MINUTES)
 
-    # Retire any live codes so only the newest can be redeemed.
+    channel = (
+        OtpChannel.DEMO
+        if settings.demo_mode
+        else (OtpChannel.TELEGRAM if gateway is not None else OtpChannel.LOG)
+    )
+
+    # Retire any live codes so only the newest can be redeemed, and collect
+    # their Telegram requests so the superseded messages can be withdrawn.
+    superseded = (
+        await session.execute(
+            select(OtpCode.telegram_request_id).where(
+                OtpCode.phone == phone,
+                OtpCode.consumed.is_(False),
+                OtpCode.telegram_request_id.is_not(None),
+            )
+        )
+    ).scalars().all()
+
     await session.execute(
         update(OtpCode)
         .where(OtpCode.phone == phone, OtpCode.consumed.is_(False))
         .values(consumed=True)
     )
-    session.add(OtpCode(phone=phone, code_hash=hash_code(code), expires_at=expires_at))
+    record = OtpCode(
+        phone=phone,
+        code_hash=hash_code(code),
+        expires_at=expires_at,
+        channel=channel,
+        telegram_request_id=send_request_id,
+    )
+    session.add(record)
     await session.commit()
 
     if settings.demo_mode:
@@ -137,11 +186,59 @@ async def request_otp(session: AsyncSession, raw_phone: str) -> dict[str, Any]:
             "phone": phone,
             "expires_in": OTP_TTL_MINUTES * 60,
             "demo_mode": True,
+            "channel": channel.value,
             "code": code,
         }
 
-    logger.info("OTP issued for %s (delivery not integrated)", phone)
-    return {"phone": phone, "expires_in": OTP_TTL_MINUTES * 60, "demo_mode": False}
+    if gateway is None:
+        # No delivery configured. The code is logged only with debug on, so a
+        # production deployment missing its token fails visibly rather than
+        # writing live credentials into a log file.
+        if settings.debug:
+            logger.warning("OTP for %s is %s (no delivery configured)", phone, code)
+        else:
+            logger.error(
+                "OTP requested for %s but TELEGRAM_GATEWAY_TOKEN is not set; "
+                "the code cannot be delivered",
+                phone,
+            )
+        return {
+            "phone": phone,
+            "expires_in": OTP_TTL_MINUTES * 60,
+            "demo_mode": False,
+            "channel": channel.value,
+        }
+
+    try:
+        result = await gateway.send_verification_message(
+            phone,
+            code=code,
+            request_id=send_request_id,
+            ttl_seconds=OTP_TTL_MINUTES * 60,
+        )
+    except GatewayError as exc:
+        record.delivery_error = exc.reason[:64]
+        # The code is retired rather than left live: it was never delivered, so
+        # nobody can redeem it, and leaving it usable only widens the window.
+        record.consumed = True
+        await session.commit()
+        raise
+
+    record.telegram_request_id = result.request_id or send_request_id
+    record.delivery_status = (result.delivery_status or "sent")[:32]
+    await session.commit()
+
+    for old in superseded:
+        await gateway.revoke(str(old))
+
+    logger.info("OTP delivered to %s via telegram gateway", phone)
+    return {
+        "phone": phone,
+        "expires_in": OTP_TTL_MINUTES * 60,
+        "demo_mode": False,
+        "channel": channel.value,
+        "delivery_status": record.delivery_status,
+    }
 
 
 async def verify_otp(

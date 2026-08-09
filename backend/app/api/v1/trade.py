@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
 from app.api.deps import CurrentUser, DbSession, require_roles
+from app.api.examples import in_days
 from app.errors import ConflictError, NotFoundError
 from app.matching.engine import UNIT_KG, match_load, match_trade
 from app.matching.geo import road_km
@@ -33,8 +34,8 @@ class ListingCreateIn(BaseModel):
                     "unit_price_uzs": 10800000,
                     "city": "Tashkent",
                     "location": {"lat": 41.2995, "lng": 69.2401},
-                    "available_from": "2026-07-28T00:00:00Z",
-                    "available_until": "2026-09-01T00:00:00Z",
+                    "available_from": in_days(1),
+                    "available_until": in_days(35),
                 }
             ]
         }
@@ -61,7 +62,7 @@ class RequestCreateIn(BaseModel):
                     "max_unit_price_uzs": 13500000,
                     "delivery_city": "Bukhara",
                     "delivery_location": {"lat": 39.7747, "lng": 64.4286},
-                    "needed_by": "2026-08-20T00:00:00Z",
+                    "needed_by": in_days(21),
                 }
             ]
         }

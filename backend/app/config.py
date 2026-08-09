@@ -46,12 +46,21 @@ class Settings(BaseSettings):
     refresh_token_ttl_days: int = 30
 
     # --- otp delivery ---
-    #: BotFather token. Empty means codes are logged rather than sent, which is
-    #: what CLAUDE.md §1 cut. Set it and delivery switches on with no code change.
-    telegram_bot_token: str = ""
-    #: Bot username without the @, used to build the deep link the app shows
-    #: when a phone number has not been linked to a Telegram chat yet.
-    telegram_bot_username: str = ""
+    #: Telegram Gateway API access token (gatewayapi.telegram.org → account
+    #: settings). This is NOT a BotFather token and the two are not
+    #: interchangeable: the Gateway delivers through Telegram's own
+    #: "Verification Codes" service, which reaches any Telegram account without
+    #: the recipient first starting a chat with a bot.
+    #:
+    #: Server-side only. It must never reach the mobile client — anyone holding
+    #: it can send verification messages billed to this account.
+    telegram_gateway_token: str = ""
+    #: Optional verified sender username (without @) shown as the sender. Leave
+    #: empty to use Telegram's default verification-codes sender.
+    telegram_sender_username: str = ""
+    #: Seconds Telegram keeps the verification message valid. Matched to the
+    #: local OTP TTL so the message and the row expire together.
+    telegram_code_ttl_seconds: int = 300
 
     # --- document storage ---
     #: Vercel Blob read-write token. Empty falls back to local disk, which is

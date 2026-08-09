@@ -33,6 +33,9 @@ revision: ## Create a new migration: make revision m="add x"
 seed: ## Load the demo dataset
 	$(COMPOSE) exec api python -m app.seed.seed
 
+refresh: ## Move demo time windows forward — run this before any demo
+	$(COMPOSE) exec api python -m app.seed.refresh
+
 simulate: ## Move the fleet so the live map is alive (Ctrl-C to stop)
 	$(COMPOSE) exec api python -m app.seed.simulate
 
