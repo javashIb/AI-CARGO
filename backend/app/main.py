@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import api_router
 from app.cache import get_redis
@@ -110,6 +112,15 @@ def create_app() -> FastAPI:
             "database_host": database_host(),
             "checks": checks,
         }
+
+    # Locally stored documents are served back by the API. Only mounted when
+    # there is no blob token, because with one the URLs point at blob storage
+    # and this route would be dead weight — and on serverless the directory does
+    # not survive the invocation that wrote it.
+    if not settings.blob_read_write_token and not settings.serverless:
+        upload_root = Path(settings.upload_dir)
+        upload_root.mkdir(parents=True, exist_ok=True)
+        app.mount("/uploads", StaticFiles(directory=upload_root), name="uploads")
 
     app.include_router(api_router, prefix=settings.api_v1_prefix)
 

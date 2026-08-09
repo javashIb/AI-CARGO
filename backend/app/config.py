@@ -45,6 +45,30 @@ class Settings(BaseSettings):
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
 
+    # --- otp delivery ---
+    #: BotFather token. Empty means codes are logged rather than sent, which is
+    #: what CLAUDE.md §1 cut. Set it and delivery switches on with no code change.
+    telegram_bot_token: str = ""
+    #: Bot username without the @, used to build the deep link the app shows
+    #: when a phone number has not been linked to a Telegram chat yet.
+    telegram_bot_username: str = ""
+
+    # --- document storage ---
+    #: Vercel Blob read-write token. Empty falls back to local disk, which is
+    #: correct for docker-compose and wrong for serverless — a function's
+    #: filesystem does not survive the invocation that wrote to it.
+    blob_read_write_token: str = ""
+    #: Where LocalStorage writes, relative to the working directory so it lands
+    #: inside the container at /app/var/uploads and inside the repo in dev.
+    #: Ignored when a blob token is configured.
+    upload_dir: str = "var/uploads"
+    #: 8 MB. Phone cameras produce 3–6 MB JPEGs and the app compresses before
+    #: sending; this is the ceiling that stops a hostile client, not a target.
+    max_upload_bytes: int = 8 * 1024 * 1024
+    #: Absolute origin used to build URLs for locally stored files. Empty means
+    #: same-origin relative URLs, which is right behind the Caddy proxy.
+    public_base_url: str = ""
+
     # --- demo ---
     # When true the OTP is always 000000 and is returned in the response body.
     demo_mode: bool = True

@@ -14,6 +14,10 @@ dependencies = [
     "uvicorn[standard]>=0.32,<0.33",
     "python-multipart>=0.0.12",
     "websockets>=13.1",
+    # Outbound HTTP: Vercel Blob uploads and the Telegram Bot API. Not in
+    # CLAUDE.md §2 because §1 cut both integrations; both are now in scope for
+    # the mobile app, and httpx is already present as a test dependency.
+    "httpx>=0.27,<0.29",
     # data
     "sqlalchemy[asyncio]>=2.0.36,<2.1",
     "asyncpg>=0.30,<0.31",

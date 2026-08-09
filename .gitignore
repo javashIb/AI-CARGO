@@ -36,3 +36,6 @@ build/
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# Locally stored document uploads (LocalStorage backend)
+backend/var/

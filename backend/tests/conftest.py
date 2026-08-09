@@ -10,9 +10,12 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
+from httpx import AsyncClient
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -22,6 +25,7 @@ from sqlalchemy.pool import NullPool
 
 from app.config import settings
 from app.matching.filters import Candidate, LoadContext
+from app.models.user import User
 from app.seed.geo_uz import CITIES
 
 
@@ -59,6 +63,56 @@ async def db_session() -> AsyncIterator[AsyncSession]:
         await transaction.rollback()
         await connection.close()
         await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def api_client(
+    db_session: AsyncSession, tmp_path: Path
+) -> AsyncIterator[tuple[AsyncClient, User]]:
+    """An HTTP client wired to the rolled-back session, signed in as a carrier.
+
+    Yields the client and the user it is authenticated as, so a test can assert
+    on ownership without re-querying. Storage is pointed at a temporary
+    directory for the duration: a test that uploads a document must not leave a
+    file behind in the repo.
+    """
+    from httpx import ASGITransport
+
+    from app.api.deps import get_current_user
+    from app.db import get_session
+    from app.main import create_app
+
+    # A carrier that owns at least one truck: the document tests attach files to
+    # a vehicle, and the first CARRIER row in the seed does not necessarily have
+    # one.
+    carrier = (
+        await db_session.execute(
+            text(
+                "SELECT u.id FROM users u JOIN vehicles v ON v.carrier_id = u.id "
+                "WHERE 'CARRIER' = ANY(u.roles::text[]) LIMIT 1"
+            )
+        )
+    ).scalar()
+    if carrier is None:
+        pytest.skip("database has no seeded carrier with a vehicle — run `make seed`")
+    user = (
+        await db_session.execute(select(User).where(User.id == carrier))
+    ).scalar_one()
+
+    app = create_app()
+    app.dependency_overrides[get_session] = lambda: db_session
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    original_dir = settings.upload_dir
+    object.__setattr__(settings, "upload_dir", str(tmp_path))
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            yield client, user
+    finally:
+        object.__setattr__(settings, "upload_dir", original_dir)
+        app.dependency_overrides.clear()
 
 
 # --------------------------------------------------------------------------- #
