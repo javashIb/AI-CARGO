@@ -26,7 +26,7 @@ from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAtMixin, UUIDMixin
-from app.models.enums import BidStatus, MatchStatus, pg_enum
+from app.models.enums import BidStatus, CurrencyCode, MatchStatus, pg_enum
 
 
 class Match(UUIDMixin, CreatedAtMixin, Base):
@@ -125,6 +125,15 @@ class Bid(UUIDMixin, CreatedAtMixin, Base):
     )
 
     amount_uzs: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: See CargoLoad.currency — the sum is canonical, this is what was typed.
+    currency: Mapped[CurrencyCode] = mapped_column(
+        pg_enum(CurrencyCode, "currency_code"),
+        nullable=False,
+        server_default=text("'UZS'"),
+    )
+    fx_rate_to_uzs: Mapped[Decimal] = mapped_column(
+        Numeric(14, 4), nullable=False, server_default=text("1")
+    )
     message: Mapped[str | None] = mapped_column(Text)
     status: Mapped[BidStatus] = mapped_column(
         pg_enum(BidStatus, "bid_status"),

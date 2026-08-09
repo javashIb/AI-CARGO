@@ -28,7 +28,7 @@ from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAtMixin, UUIDMixin
-from app.models.enums import VehicleStatus, VehicleType, pg_enum
+from app.models.enums import VehicleStatus, VehicleType, VerificationStatus, pg_enum
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -45,7 +45,17 @@ class Vehicle(UUIDMixin, CreatedAtMixin, Base):
         nullable=False,
     )
     plate_number: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    #: Legacy combined field from CLAUDE.md §5, still rendered by the web app.
+    #: New writes should populate `make` and `model`; use `display_name`.
     make_model: Mapped[str | None] = mapped_column(String(120))
+    make: Mapped[str | None] = mapped_column(String(60))
+    model: Mapped[str | None] = mapped_column(String(60))
+    production_year: Mapped[int | None] = mapped_column(SmallInteger)
+    has_trailer: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("FALSE")
+    )
+    trailer_type: Mapped[str | None] = mapped_column(String(60))
+    photo_url: Mapped[str | None] = mapped_column(Text)
     v_type: Mapped[VehicleType] = mapped_column(
         pg_enum(VehicleType, "vehicle_type"), nullable=False
     )
@@ -95,7 +105,23 @@ class Vehicle(UUIDMixin, CreatedAtMixin, Base):
         Numeric(5, 2), nullable=False, server_default=text("32.0")
     )
 
-    carrier: Mapped[User] = relationship(back_populates="vehicles", lazy="raise")
+    #: A truck is vetted separately from its owner: an approved driver who buys
+    #: a second truck must get that truck's papers checked too.
+    verification_status: Mapped[VerificationStatus] = mapped_column(
+        pg_enum(VerificationStatus, "verification_status"),
+        nullable=False,
+        server_default=text("'DRAFT'"),
+    )
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
+        PgUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+    carrier: Mapped[User] = relationship(
+        back_populates="vehicles", lazy="raise", foreign_keys=[carrier_id]
+    )
     positions: Mapped[list[VehiclePosition]] = relationship(
         back_populates="vehicle", lazy="raise", cascade="all, delete-orphan"
     )
@@ -107,6 +133,12 @@ class Vehicle(UUIDMixin, CreatedAtMixin, Base):
         Index("idx_veh_home", "home_base", postgresql_using="gist"),
         Index("idx_veh_avail", "status", "v_type", "capacity_kg"),
     )
+
+    @property
+    def display_name(self) -> str | None:
+        """Human label for the truck, preferring the structured columns."""
+        parts = [p for p in (self.make, self.model) if p]
+        return " ".join(parts) if parts else self.make_model
 
     def __repr__(self) -> str:
         return f"<Vehicle {self.plate_number} {self.v_type} {self.status}>"

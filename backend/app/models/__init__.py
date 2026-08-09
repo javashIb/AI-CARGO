@@ -7,18 +7,27 @@ from __future__ import annotations
 
 from app.models.base import Base, CreatedAtMixin, TimestampMixin, UUIDMixin
 from app.models.cargo import CargoLoad
+from app.models.document import Document
 from app.models.enums import (
     BidStatus,
     CargoType,
+    CurrencyCode,
+    DevicePlatform,
+    DocumentKind,
     ListingStatus,
     LoadStatus,
     MatchStatus,
+    NotificationKind,
+    OfferStatus,
     TripStatus,
     UserRole,
     VehicleStatus,
     VehicleType,
+    VerificationStatus,
 )
+from app.models.listing import FxRate, VehicleListing
 from app.models.matching import Bid, Match
+from app.models.notification import DeviceToken, Notification
 from app.models.trade import TradeListing, TradeMatch, TradeRequest
 from app.models.trip import Rating, Trip, TripEvent
 from app.models.user import OtpCode, User
@@ -40,6 +49,12 @@ __all__ = [
     "BidStatus",
     "TripStatus",
     "ListingStatus",
+    "VerificationStatus",
+    "DocumentKind",
+    "OfferStatus",
+    "CurrencyCode",
+    "DevicePlatform",
+    "NotificationKind",
     # identity
     "User",
     "OtpCode",
@@ -59,4 +74,10 @@ __all__ = [
     "TradeListing",
     "TradeRequest",
     "TradeMatch",
+    # mobile: verification, supply listings, push
+    "Document",
+    "VehicleListing",
+    "FxRate",
+    "DeviceToken",
+    "Notification",
 ]

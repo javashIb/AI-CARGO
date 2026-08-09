@@ -11,6 +11,7 @@ from geoalchemy2 import Geography
 from sqlalchemy import (
     Boolean,
     DateTime,
+    ForeignKey,
     Index,
     Integer,
     Numeric,
@@ -24,7 +25,7 @@ from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
-from app.models.enums import UserRole, pg_enum
+from app.models.enums import UserRole, VerificationStatus, pg_enum
 
 if TYPE_CHECKING:
     from app.models.cargo import CargoLoad
@@ -62,6 +63,9 @@ class User(UUIDMixin, TimestampMixin, Base):
         Integer, nullable=False, server_default=text("0")
     )
 
+    #: Boolean shadow of `verification_status`, kept because the web app reads it
+    #: in several places. `services/verification.py` writes both together; treat
+    #: `verification_status` as authoritative.
     is_verified: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("FALSE")
     )
@@ -69,12 +73,30 @@ class User(UUIDMixin, TimestampMixin, Base):
         Boolean, nullable=False, server_default=text("TRUE")
     )
 
+    verification_status: Mapped[VerificationStatus] = mapped_column(
+        pg_enum(VerificationStatus, "verification_status"),
+        nullable=False,
+        server_default=text("'DRAFT'"),
+    )
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
+        PgUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
     home_location: Mapped[Any | None] = mapped_column(
         Geography(geometry_type="POINT", srid=4326)
     )
 
+    # `vehicles` is disambiguated explicitly: Vehicle now has two foreign keys
+    # into users — the owning carrier and the admin who reviewed it — and
+    # SQLAlchemy cannot guess which one this relationship means.
     vehicles: Mapped[list[Vehicle]] = relationship(
-        back_populates="carrier", lazy="raise", cascade="all, delete-orphan"
+        back_populates="carrier",
+        lazy="raise",
+        cascade="all, delete-orphan",
+        foreign_keys="Vehicle.carrier_id",
     )
     loads: Mapped[list[CargoLoad]] = relationship(
         back_populates="shipper", lazy="raise", cascade="all, delete-orphan"

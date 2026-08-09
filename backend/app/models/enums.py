@@ -19,6 +19,10 @@ class UserRole(str, enum.Enum):
     BUYER = "BUYER"
     SELLER = "SELLER"
     ADMIN = "ADMIN"
+    #: Brokers cargo on behalf of others: sees the whole market, owns no trucks
+    #: and posts no loads of their own. Deliberately not ADMIN — ADMIN bypasses
+    #: every ownership check in the API.
+    LOGISTICIAN = "LOGISTICIAN"
 
 
 class VehicleType(str, enum.Enum):
@@ -30,6 +34,11 @@ class VehicleType(str, enum.Enum):
     DUMP = "DUMP"
     BOX = "BOX"
     LOWBOY = "LOWBOY"
+    # Body types the Uzbek market advertises that CLAUDE.md §5 omits.
+    ISOTHERMAL = "ISOTHERMAL"
+    VAN = "VAN"
+    PLATFORM = "PLATFORM"
+    OTHER = "OTHER"
 
 
 class VehicleStatus(str, enum.Enum):
@@ -93,6 +102,58 @@ class ListingStatus(str, enum.Enum):
     RESERVED = "RESERVED"
     SOLD = "SOLD"
     EXPIRED = "EXPIRED"
+
+
+class VerificationStatus(str, enum.Enum):
+    """Where a driver or truck sits in the approval queue.
+
+    DRAFT is the state before anything is submitted, which matters: it is what
+    lets the app show "3 of 4 documents uploaded" instead of a rejection.
+    """
+
+    DRAFT = "DRAFT"
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    SUSPENDED = "SUSPENDED"
+
+
+class DocumentKind(str, enum.Enum):
+    VEHICLE_PHOTO = "VEHICLE_PHOTO"
+    TECH_PASSPORT_FRONT = "TECH_PASSPORT_FRONT"
+    TECH_PASSPORT_BACK = "TECH_PASSPORT_BACK"
+    DRIVER_LICENSE = "DRIVER_LICENSE"
+    OTHER = "OTHER"
+
+
+class OfferStatus(str, enum.Enum):
+    """Lifecycle of a truck-availability listing."""
+
+    ACTIVE = "ACTIVE"
+    BOOKED = "BOOKED"
+    EXPIRED = "EXPIRED"
+    CANCELLED = "CANCELLED"
+
+
+class CurrencyCode(str, enum.Enum):
+    UZS = "UZS"
+    USD = "USD"
+
+
+class DevicePlatform(str, enum.Enum):
+    ANDROID = "ANDROID"
+    IOS = "IOS"
+    WEB = "WEB"
+
+
+class NotificationKind(str, enum.Enum):
+    VERIFICATION_APPROVED = "VERIFICATION_APPROVED"
+    VERIFICATION_REJECTED = "VERIFICATION_REJECTED"
+    NEW_MATCH = "NEW_MATCH"
+    NEW_BID = "NEW_BID"
+    BID_ACCEPTED = "BID_ACCEPTED"
+    TRIP_STATUS = "TRIP_STATUS"
+    SYSTEM = "SYSTEM"
 
 
 def pg_enum(enum_cls: type[enum.Enum], name: str) -> postgresql.ENUM:
