@@ -19,6 +19,7 @@ from app.api.v1 import (
     trade,
     trips,
     vehicles,
+    verification,
     ws,
 )
 
@@ -38,6 +39,7 @@ api_router.include_router(bids.router)
 api_router.include_router(trips.router)
 api_router.include_router(trade.router)
 api_router.include_router(documents.router)
+api_router.include_router(verification.router)
 api_router.include_router(analytics.router)
 api_router.include_router(demo.router)
 api_router.include_router(ws.router)

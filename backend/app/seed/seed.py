@@ -44,6 +44,7 @@ from app.models.enums import (
     UserRole,
     VehicleStatus,
     VehicleType,
+    VerificationStatus,
 )
 from app.models.matching import Match
 from app.models.trade import TradeListing, TradeRequest
@@ -120,7 +121,11 @@ CARGO_WEIGHTS: dict[str, float] = {
 TRUNCATE_ORDER = (
     "trade_matches", "trade_requests", "trade_listings",
     "ratings", "vehicle_positions", "trip_events", "trips",
-    "bids", "matches", "cargo_loads", "vehicles", "otp_codes", "users",
+    "bids", "matches", "cargo_loads",
+    # Mobile tables (0002). CASCADE would reach these anyway through users, but
+    # naming them keeps the truncate explicit about what it destroys.
+    "documents", "device_tokens", "notifications", "vehicle_listings",
+    "vehicles", "otp_codes", "users",
 )
 
 
@@ -200,6 +205,11 @@ def build_users(rng: random.Random, now: datetime) -> tuple[list[dict], dict[str
             "rating_count": completed,
             "completed_trips": completed,
             "is_verified": verified,
+            # Seeded accounts are demo fixtures with no documents to review, so
+            # they are treated as already vetted. Without this every seeded
+            # carrier would be blocked from bidding the moment the verification
+            # gate goes live, and the web demo would stop working.
+            "verification_status": VerificationStatus.APPROVED,
             "is_active": True,
             "home_location": point(jitter(CITIES[city], 14.0, rng)),
             "created_at": now - timedelta(days=rng.randint(40, 900)),
@@ -493,6 +503,11 @@ def build_vehicles(
                 "temp_min_c": spec.temp_range[0] if spec.temp_range else None,
                 "temp_max_c": spec.temp_range[1] if spec.temp_range else None,
                 "status": status,
+                # Demo fixtures with no paperwork to review, same as their
+                # owners. A seeded fleet left at the DRAFT default would be
+                # unverified, and the verification gate would empty the market.
+                "verification_status": VerificationStatus.APPROVED,
+                "reviewed_at": now,
                 "current_location": point(current),
                 "location_updated_at": now - timedelta(minutes=rng.randint(1, 55)),
                 "home_base": point(home_base),

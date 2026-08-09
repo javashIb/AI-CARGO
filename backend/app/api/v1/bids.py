@@ -18,6 +18,7 @@ from sqlalchemy import text
 from app.api.deps import CurrentUser, DbSession, require_roles
 from app.errors import ConflictError, ForbiddenError, NotFoundError
 from app.models.enums import UserRole
+from app.services.verification import require_approved_driver
 
 router = APIRouter()
 
@@ -62,6 +63,13 @@ async def create_bid(
     ).mappings().first()
     if load is None:
         raise NotFoundError("Load does not exist", code="LOAD_NOT_FOUND")
+
+    # A carrier bidding on someone else's load is offering to drive it, so their
+    # papers must be in order. A shipper countering on their own load is not
+    # driving anything, and is not gated.
+    if load["shipper_id"] != user.id:
+        require_approved_driver(user)
+
     if load["status"] != "OPEN":
         raise ConflictError(
             f"Load is {load['status']}, no longer accepting bids", code="LOAD_NOT_OPEN"
