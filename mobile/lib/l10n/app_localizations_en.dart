@@ -126,6 +126,9 @@ class LEn extends L {
   }
 
   @override
+  String get loginTelegramHint => 'The code will arrive in your Telegram app';
+
+  @override
   String get loginCodeLabel => '6-digit code';
 
   @override

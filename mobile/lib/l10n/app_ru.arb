@@ -38,6 +38,7 @@
   "loginSendCode": "Отправить код",
   "loginCodeTitle": "Код подтверждения",
   "loginCodeSentVia": "Код отправлен через Telegram на {phone}",
+  "loginTelegramHint": "Код придёт в приложение Telegram",
   "loginCodeLabel": "6-значный код",
   "loginVerify": "Подтвердить",
   "loginResendIn": "Повторная отправка через {seconds} с",

@@ -42,6 +42,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         return path == '/' ? null : '/';
       }
 
+      // First launch goes through the introduction: it is where the language
+      // and the role are chosen, and it was previously unreachable — the app
+      // went straight from the splash to the tab bar.
+      if (!auth.onboarded) {
+        return path == '/onboarding' ? null : '/onboarding';
+      }
+
       if (path == '/') return '/home';
 
       const actionOnly = ['/loads/new', '/listings/new', '/vehicles', '/verification', '/profile'];

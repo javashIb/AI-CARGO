@@ -327,6 +327,12 @@ abstract class L {
   /// **'Kod Telegram orqali {phone} raqamiga yuborildi'**
   String loginCodeSentVia(String phone);
 
+  /// No description provided for @loginTelegramHint.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kod Telegram ilovasiga yuboriladi'**
+  String get loginTelegramHint;
+
   /// No description provided for @loginCodeLabel.
   ///
   /// In uz, this message translates to:

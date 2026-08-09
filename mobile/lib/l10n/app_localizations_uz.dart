@@ -128,6 +128,9 @@ class LUz extends L {
   }
 
   @override
+  String get loginTelegramHint => 'Kod Telegram ilovasiga yuboriladi';
+
+  @override
   String get loginCodeLabel => '6 xonali kod';
 
   @override

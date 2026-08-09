@@ -215,7 +215,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                l.loginCodeSentVia('Telegram'),
+                // Not loginCodeSentVia: that one names the number the code went
+                // to, and passing the literal "Telegram" as the phone rendered
+                // as "Code sent via Telegram to Telegram".
+                l.loginTelegramHint,
                 style: const TextStyle(color: AppTheme.muted, fontSize: 12),
               ),
             ),

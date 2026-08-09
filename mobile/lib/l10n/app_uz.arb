@@ -1,9 +1,7 @@
 {
   "@@locale": "uz",
-
   "appName": "AI-CARGO",
   "tagline": "O'zbekiston yuk mashinalari 40% masofani bo'sh bosib o'tadi. Biz buni AI bilan hal qilamiz.",
-
   "actionContinue": "Davom etish",
   "actionCancel": "Bekor qilish",
   "actionSave": "Saqlash",
@@ -16,14 +14,12 @@
   "actionSignIn": "Kirish",
   "actionSignOut": "Chiqish",
   "actionSkip": "O'tkazib yuborish",
-
   "loading": "Yuklanmoqda…",
   "errorGeneric": "Xatolik yuz berdi",
   "errorNetwork": "Internet aloqasi yo'q. Ulanishni tekshiring.",
   "errorTimeout": "Server javob bermadi. Qayta urinib ko'ring.",
   "errorServer": "Serverda xatolik. Birozdan so'ng urinib ko'ring.",
   "emptyGeneric": "Hozircha ma'lumot yo'q",
-
   "onboardingTitle": "Xush kelibsiz",
   "onboardingSubtitle": "Yuk va transportni AI yordamida bog'laymiz",
   "chooseLanguage": "Tilni tanlang",
@@ -36,24 +32,35 @@
   "roleLogisticianHint": "Yuk va transportni bog'layman",
   "roleGuest": "Mehmon sifatida ko'rish",
   "roleGuestHint": "Ro'yxatdan o'tmasdan ko'rish",
-
   "loginTitle": "Kirish",
   "loginPhoneLabel": "Telefon raqami",
   "loginPhoneHint": "+998 90 123 45 67",
   "loginSendCode": "Kod yuborish",
   "loginCodeTitle": "Tasdiqlash kodi",
   "loginCodeSentVia": "Kod Telegram orqali {phone} raqamiga yuborildi",
-  "@loginCodeSentVia": { "placeholders": { "phone": { "type": "String" } } },
+  "@loginCodeSentVia": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "loginTelegramHint": "Kod Telegram ilovasiga yuboriladi",
   "loginCodeLabel": "6 xonali kod",
   "loginVerify": "Tasdiqlash",
   "loginResendIn": "Qayta yuborish {seconds} soniyadan keyin",
-  "@loginResendIn": { "placeholders": { "seconds": { "type": "int" } } },
+  "@loginResendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "loginResend": "Kodni qayta yuborish",
   "loginNoTelegram": "Bu raqamda Telegram yo'q. Telegram o'rnatilgan raqamdan foydalaning.",
   "loginDemoHint": "Demo rejim: kod 000000",
   "loginInvalidPhone": "Telefon raqamini to'liq kiriting",
   "loginInvalidCode": "Kod 6 ta raqamdan iborat bo'lishi kerak",
-
   "navHome": "Bosh sahifa",
   "navSearch": "Qidiruv",
   "navCargo": "Yuklar",
@@ -63,28 +70,23 @@
   "navMap": "Xarita",
   "navNotifications": "Bildirishnomalar",
   "navProfile": "Profil",
-
   "guestBannerTitle": "Siz mehmon rejimidasiz",
   "guestBannerBody": "Ariza topshirish va yuk joylash uchun ro'yxatdan o'ting",
   "guestSignUp": "Ro'yxatdan o'tish",
-
   "driverHomeTitle": "Ish topish",
   "driverStatsTrips": "Reyslar",
   "driverStatsRating": "Reyting",
   "driverStatsEarned": "Daromad",
   "driverNoVehicle": "Avval transportingizni ro'yxatdan o'tkazing",
   "driverAddVehicle": "Transport qo'shish",
-
   "shipperHomeTitle": "Mening yuklarim",
   "shipperPostLoad": "Yuk joylash",
   "shipperStatsOpen": "Ochiq",
   "shipperStatsInTransit": "Yo'lda",
   "shipperStatsDelivered": "Yetkazilgan",
-
   "logisticianHomeTitle": "Bozor",
   "logisticianOpenLoads": "Ochiq yuklar",
   "logisticianAvailableTrucks": "Bo'sh transportlar",
-
   "verificationTitle": "Tasdiqlash",
   "verificationStatusDraft": "Yuborilmagan",
   "verificationStatusPending": "Tekshirilmoqda",
@@ -94,12 +96,26 @@
   "verificationPendingBody": "Hujjatlaringiz tekshirilmoqda. Odatda 1 ish kuni davom etadi.",
   "verificationApprovedBody": "Tasdiqlandingiz. Endi buyurtmalarga ariza topshirishingiz mumkin.",
   "verificationRejectedBody": "Rad etish sababi: {reason}",
-  "@verificationRejectedBody": { "placeholders": { "reason": { "type": "String" } } },
+  "@verificationRejectedBody": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "verificationSubmit": "Tekshiruvga yuborish",
   "verificationDocumentsProgress": "{uploaded} / {total} hujjat yuklandi",
-  "@verificationDocumentsProgress": { "placeholders": { "uploaded": { "type": "int" }, "total": { "type": "int" } } },
+  "@verificationDocumentsProgress": {
+    "placeholders": {
+      "uploaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "verificationMissing": "Yuklanmagan hujjatlar",
-
   "docVehiclePhoto": "Transport surati",
   "docTechPassportFront": "Tex passport (old tomon)",
   "docTechPassportBack": "Tex passport (orqa tomon)",
@@ -111,7 +127,6 @@
   "docFromGallery": "Galereyadan tanlash",
   "docUploading": "Yuklanmoqda…",
   "docTooLarge": "Fayl juda katta",
-
   "vehicleTitle": "Transport",
   "vehicleAdd": "Transport qo'shish",
   "vehiclePlate": "Davlat raqami",
@@ -127,7 +142,6 @@
   "vehicleHomeBase": "Doimiy joylashuv",
   "vehicleCostPerKm": "1 km narxi",
   "vehicleSaved": "Transport saqlandi",
-
   "vTypeTENT": "Tent",
   "vTypeREEFER": "Refrijerator",
   "vTypeFLATBED": "Ochiq platforma",
@@ -140,7 +154,6 @@
   "vTypeVAN": "Furgon",
   "vTypePLATFORM": "Platforma",
   "vTypeOTHER": "Boshqa",
-
   "loadsTitle": "Yuklar",
   "loadPost": "Yuk joylash",
   "loadTitleLabel": "Yuk nomi",
@@ -159,12 +172,17 @@
   "loadCargoType": "Yuk turi",
   "loadPosted": "Yuk joylandi",
   "loadDistance": "{km} km",
-  "@loadDistance": { "placeholders": { "km": { "type": "String" } } },
+  "@loadDistance": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
   "loadApply": "Ariza topshirish",
   "loadApplyPrice": "Taklif narxi",
   "loadApplied": "Ariza yuborildi",
   "loadNeedsVerification": "Ariza topshirish uchun avval tasdiqlanishingiz kerak",
-
   "cargoGENERAL": "Umumiy yuk",
   "cargoPERISHABLE": "Tez buziluvchi",
   "cargoFRAGILE": "Mo'rt",
@@ -173,7 +191,6 @@
   "cargoLIQUID": "Suyuq",
   "cargoOVERSIZED": "Gabaritdan katta",
   "cargoLIVESTOCK": "Tirik mol",
-
   "searchTitle": "Qidiruv",
   "searchHint": "Shahar yoki yuk nomi",
   "filterTitle": "Filtrlar",
@@ -190,8 +207,13 @@
   "sortPickupSoonest": "Eng yaqin sana",
   "sortDistance": "Masofa",
   "filterResults": "{count} ta natija",
-  "@filterResults": { "placeholders": { "count": { "type": "int" } } },
-
+  "@filterResults": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "listingsTitle": "Bo'sh transportlar",
   "listingPublish": "Transportni e'lon qilish",
   "listingFrom": "Qayerdan",
@@ -205,7 +227,6 @@
   "listingPublished": "E'lon joylandi",
   "listingAnyDestination": "Yo'nalish muhim emas",
   "listingCancel": "E'lonni bekor qilish",
-
   "tripsTitle": "Reyslar",
   "tripActive": "Faol",
   "tripAll": "Barchasi",
@@ -217,11 +238,9 @@
   "tripStatusDELIVERED": "Yetkazilgan",
   "tripStatusCANCELLED": "Bekor qilingan",
   "tripUpdateStatus": "Holatni yangilash",
-
   "notificationsTitle": "Bildirishnomalar",
   "notificationsEmpty": "Bildirishnomalar yo'q",
   "notificationsMarkAllRead": "Barchasini o'qilgan deb belgilash",
-
   "profileTitle": "Profil",
   "profileName": "Ism familiya",
   "profileCompany": "Kompaniya",
@@ -231,7 +250,6 @@
   "profileSignOutConfirm": "Hisobdan chiqmoqchimisiz?",
   "profileMyVehicles": "Mening transportlarim",
   "profileVerification": "Tasdiqlash holati",
-
   "currencyUZS": "so'm",
   "currencyUSD": "$",
   "currencyLabel": "Valyuta"

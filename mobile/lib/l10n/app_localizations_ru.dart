@@ -127,6 +127,9 @@ class LRu extends L {
   }
 
   @override
+  String get loginTelegramHint => 'Код придёт в приложение Telegram';
+
+  @override
   String get loginCodeLabel => '6-значный код';
 
   @override

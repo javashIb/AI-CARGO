@@ -96,10 +96,16 @@ enum SessionMode {
 }
 
 class AuthState {
-  const AuthState({required this.mode, this.user});
+  const AuthState({required this.mode, this.user, this.onboarded = true});
 
   final SessionMode mode;
   final AppUser? user;
+
+  /// Whether the language/role introduction has been completed.
+  ///
+  /// Defaults to true so no transient state ever flashes onboarding at a
+  /// returning user; `restore()` sets the real value before routing begins.
+  final bool onboarded;
 
   bool get isAuthenticated => mode == SessionMode.authenticated && user != null;
   bool get isGuest => mode == SessionMode.guest;
@@ -128,42 +134,57 @@ class AuthController extends StateNotifier<AuthState> {
   /// account deactivated. The token is exchanged for the live user, and any
   /// failure drops cleanly to guest rather than to a broken signed-in state.
   Future<void> restore() async {
+    final onboarded = await _tokens.hasOnboarded();
     final token = await _tokens.readAccessToken();
     if (token == null) {
-      state = const AuthState(mode: SessionMode.guest);
+      state = AuthState(mode: SessionMode.guest, onboarded: onboarded);
       return;
     }
     try {
       final user = await _repository.me();
-      state = AuthState(mode: SessionMode.authenticated, user: user);
+      state = AuthState(
+          mode: SessionMode.authenticated, user: user, onboarded: onboarded);
     } catch (_) {
       await _tokens.clearTokens();
-      state = const AuthState(mode: SessionMode.guest);
+      state = AuthState(mode: SessionMode.guest, onboarded: onboarded);
     }
   }
 
-  void signedIn(AppUser user) =>
-      state = AuthState(mode: SessionMode.authenticated, user: user);
+  /// Called when the introduction is finished, so the router stops sending the
+  /// user back to it.
+  void completedOnboarding() =>
+      state = AuthState(mode: state.mode, user: state.user, onboarded: true);
+
+  void signedIn(AppUser user) => state = AuthState(
+      mode: SessionMode.authenticated, user: user, onboarded: true);
 
   /// Re-read the user, after verification status or profile changes.
   Future<void> refreshUser() async {
     if (!state.isAuthenticated) return;
     try {
-      state = AuthState(mode: SessionMode.authenticated, user: await _repository.me());
+      state = AuthState(
+        mode: SessionMode.authenticated,
+        user: await _repository.me(),
+        onboarded: state.onboarded,
+      );
     } catch (_) {
       // Keep the last good user: a transient failure must not sign anyone out.
     }
   }
 
-  void continueAsGuest() => state = const AuthState(mode: SessionMode.guest);
+  void continueAsGuest() =>
+      state = AuthState(mode: SessionMode.guest, onboarded: state.onboarded);
 
   Future<void> signOut() async {
     await _tokens.clearTokens();
-    state = const AuthState(mode: SessionMode.guest);
+    // Onboarding is not replayed on sign-out: the user has already chosen a
+    // language, and resetting it would be a regression, not a fresh start.
+    state = AuthState(mode: SessionMode.guest, onboarded: state.onboarded);
   }
 
   /// Called by the API client when the refresh token is dead.
-  void forceSignOut() => state = const AuthState(mode: SessionMode.guest);
+  void forceSignOut() =>
+      state = AuthState(mode: SessionMode.guest, onboarded: state.onboarded);
 }
 
 final authProvider = StateNotifierProvider<AuthController, AuthState>(

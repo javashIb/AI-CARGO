@@ -38,6 +38,7 @@
   "loginSendCode": "Send code",
   "loginCodeTitle": "Verification code",
   "loginCodeSentVia": "Code sent via Telegram to {phone}",
+  "loginTelegramHint": "The code will arrive in your Telegram app",
   "loginCodeLabel": "6-digit code",
   "loginVerify": "Verify",
   "loginResendIn": "Resend in {seconds}s",

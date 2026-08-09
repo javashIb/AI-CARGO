@@ -107,6 +107,9 @@ class _RoleStep extends ConsumerWidget {
       await store.savePreferredRole(role);
       await store.setOnboarded();
       if (!context.mounted) return;
+      // Tell the session first: the router redirects back here while
+      // `onboarded` is false, so navigating before this would bounce.
+      ref.read(authProvider.notifier).completedOnboarding();
       if (guest) {
         ref.read(authProvider.notifier).continueAsGuest();
         context.go('/home');
