@@ -92,7 +92,14 @@ class VehicleCreateIn(BaseModel):
         }
     )
     plate_number: str = Field(min_length=3, max_length=20)
+    #: Legacy combined field. The mobile form sends `make`/`model` separately;
+    #: this stays so the web app's existing callers keep working.
     make_model: str | None = Field(default=None, max_length=120)
+    make: str | None = Field(default=None, max_length=60)
+    model: str | None = Field(default=None, max_length=60)
+    production_year: int | None = Field(default=None, ge=1950, le=2100)
+    has_trailer: bool = False
+    trailer_type: str | None = Field(default=None, max_length=60)
     v_type: VehicleType
     capacity_kg: int = Field(gt=0, le=60_000)
     volume_m3: float = Field(gt=0, le=200)
@@ -195,12 +202,16 @@ async def create_vehicle(
             text(
                 """
                 INSERT INTO vehicles (
-                    carrier_id, plate_number, make_model, v_type, capacity_kg,
+                    carrier_id, plate_number, make_model, make, model,
+                    production_year, has_trailer, trailer_type,
+                    v_type, capacity_kg,
                     volume_m3, has_adr, adr_classes, temp_min_c, temp_max_c,
                     status, current_location, location_updated_at, home_base,
                     cost_per_km_uzs, fuel_l_per_100km
                 ) VALUES (
-                    :carrier_id, :plate, :make_model, CAST(:v_type AS vehicle_type),
+                    :carrier_id, :plate, :make_model, :make, :model,
+                    :production_year, :has_trailer, :trailer_type,
+                    CAST(:v_type AS vehicle_type),
                     :capacity_kg, :volume_m3, :has_adr, :adr_classes,
                     :temp_min_c, :temp_max_c, 'AVAILABLE',
                     ST_GeogFromText(:pos), now(), ST_GeogFromText(:home),
@@ -211,7 +222,17 @@ async def create_vehicle(
             {
                 "carrier_id": user.id,
                 "plate": payload.plate_number,
-                "make_model": payload.make_model,
+                # Keep the legacy column populated from the structured fields
+                # when the caller only sent those, so the web app still renders
+                # a name for trucks registered from the phone.
+                "make_model": payload.make_model
+                or " ".join(p for p in (payload.make, payload.model) if p)
+                or None,
+                "make": payload.make,
+                "model": payload.model,
+                "production_year": payload.production_year,
+                "has_trailer": payload.has_trailer,
+                "trailer_type": payload.trailer_type,
                 "v_type": payload.v_type.value,
                 "capacity_kg": payload.capacity_kg,
                 "volume_m3": payload.volume_m3,

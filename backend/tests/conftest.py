@@ -78,7 +78,7 @@ async def api_client(
     """
     from httpx import ASGITransport
 
-    from app.api.deps import get_current_user
+    from app.api.deps import get_current_user, get_optional_user
     from app.db import get_session
     from app.main import create_app
 
@@ -102,6 +102,11 @@ async def api_client(
     app = create_app()
     app.dependency_overrides[get_session] = lambda: db_session
     app.dependency_overrides[get_current_user] = lambda: user
+    # `OptionalUser` resolves through a *different* dependency. Without this
+    # override the client is authenticated for CurrentUser routes and anonymous
+    # for OptionalUser ones — which is not a state any real caller can be in,
+    # and it makes `mine=true` filters fail for reasons the test did not intend.
+    app.dependency_overrides[get_optional_user] = lambda: user
 
     original_dir = settings.upload_dir
     object.__setattr__(settings, "upload_dir", str(tmp_path))

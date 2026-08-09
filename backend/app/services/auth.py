@@ -412,6 +412,12 @@ def serialize_user(user: User) -> dict[str, Any]:
         "rating_count": user.rating_count,
         "completed_trips": user.completed_trips,
         "is_verified": user.is_verified,
+        "verification_status": (
+            user.verification_status.value
+            if hasattr(user.verification_status, "value")
+            else str(user.verification_status)
+        ),
+        "rejection_reason": user.rejection_reason,
     }
 
 

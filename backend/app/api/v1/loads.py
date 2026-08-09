@@ -217,9 +217,32 @@ async def list_loads(
     city: str | None = Query(None, description="Match either pickup or dropoff city"),
     c_type: CargoType | None = Query(None),
     mine: bool = Query(False, description="Only loads posted by the caller"),
+    pickup_city: str | None = Query(None, description="Exact pickup city"),
+    dropoff_city: str | None = Query(None, description="Exact dropoff city"),
+    q: str | None = Query(None, description="Free text over title and cities"),
+    min_budget_uzs: int | None = Query(None, ge=0),
+    max_budget_uzs: int | None = Query(None, ge=0),
+    min_weight_kg: int | None = Query(None, ge=0),
+    max_weight_kg: int | None = Query(None, ge=0),
+    max_volume_m3: float | None = Query(None, ge=0),
+    v_type: VehicleType | None = Query(
+        None, description="Only loads this trailer type may carry"
+    ),
+    pickup_after: datetime | None = Query(None),
+    pickup_before: datetime | None = Query(None),
+    sort: str = Query(
+        "newest",
+        pattern="^(newest|budget_desc|budget_asc|pickup_soonest|distance)$",
+    ),
     limit: int = Query(50, ge=1, le=200),
     cursor: str | None = Query(None, description="ISO timestamp of the last item seen"),
 ) -> dict[str, Any]:
+    """Browse and search loads.
+
+    Public, so a guest sees a real market before signing up. The filter set is
+    what a driver looking for a backhaul actually needs: a lane, a date, a price
+    floor, and a trailer type their truck can satisfy.
+    """
     clauses = ["1 = 1"]
     params: dict[str, Any] = {"limit": limit}
 
@@ -235,9 +258,58 @@ async def list_loads(
     if mine and user is not None:
         clauses.append("l.shipper_id = :shipper_id")
         params["shipper_id"] = user.id
+    if pickup_city:
+        clauses.append("l.pickup_city ILIKE :pickup_city")
+        params["pickup_city"] = pickup_city
+    if dropoff_city:
+        clauses.append("l.dropoff_city ILIKE :dropoff_city")
+        params["dropoff_city"] = dropoff_city
+    if q:
+        clauses.append(
+            "(l.title ILIKE :q OR l.pickup_city ILIKE :q OR l.dropoff_city ILIKE :q)"
+        )
+        params["q"] = f"%{q}%"
+    if min_budget_uzs is not None:
+        # Against the ceiling, not the floor: a driver filtering "at least 2M"
+        # wants every load that *could* pay it.
+        clauses.append("l.budget_max_uzs >= :min_budget")
+        params["min_budget"] = min_budget_uzs
+    if max_budget_uzs is not None:
+        clauses.append("l.budget_min_uzs <= :max_budget")
+        params["max_budget"] = max_budget_uzs
+    if min_weight_kg is not None:
+        clauses.append("l.weight_kg >= :min_weight")
+        params["min_weight"] = min_weight_kg
+    if max_weight_kg is not None:
+        clauses.append("l.weight_kg <= :max_weight")
+        params["max_weight"] = max_weight_kg
+    if max_volume_m3 is not None:
+        clauses.append("l.volume_m3 <= :max_volume")
+        params["max_volume"] = max_volume_m3
+    if v_type is not None:
+        # An empty allowed_v_types means "any trailer", so it must match too.
+        clauses.append(
+            "(cardinality(l.allowed_v_types) = 0"
+            " OR CAST(:v_type AS vehicle_type) = ANY(l.allowed_v_types))"
+        )
+        params["v_type"] = v_type.value
+    if pickup_after is not None:
+        clauses.append("l.pickup_until >= :pickup_after")
+        params["pickup_after"] = pickup_after
+    if pickup_before is not None:
+        clauses.append("l.pickup_from <= :pickup_before")
+        params["pickup_before"] = pickup_before
     if cursor:
         clauses.append("l.created_at < :cursor")
         params["cursor"] = cursor
+
+    order = {
+        "newest": "l.created_at DESC",
+        "budget_desc": "l.budget_max_uzs DESC",
+        "budget_asc": "l.budget_min_uzs ASC",
+        "pickup_soonest": "l.pickup_from ASC",
+        "distance": "l.route_km ASC",
+    }[sort]
 
     rows = (
         await session.execute(
@@ -247,7 +319,7 @@ async def list_loads(
                 FROM cargo_loads l
                 JOIN users u ON u.id = l.shipper_id
                 WHERE {' AND '.join(clauses)}
-                ORDER BY l.created_at DESC
+                ORDER BY {order}
                 LIMIT :limit
                 """
             ),
@@ -256,10 +328,14 @@ async def list_loads(
     ).mappings().all()
 
     items = [_serialize_load(row) for row in rows]
+    # The cursor is a created_at value, so it only makes sense while the result
+    # set is ordered by created_at. Handing it back under any other sort would
+    # silently drop rows from page two.
+    paginated = sort == "newest" and len(items) == limit
     return {
         "items": items,
         "count": len(items),
-        "next_cursor": items[-1]["created_at"].isoformat() if len(items) == limit else None,
+        "next_cursor": items[-1]["created_at"].isoformat() if paginated else None,
     }
 
 

@@ -283,6 +283,18 @@ class TestRequestOtpWiring:
     pytestmark = pytest.mark.db
 
     @staticmethod
+    def _phone() -> str:
+        """A phone nobody has used this run.
+
+        The OTP rate limiter counts in Redis, which outlives the test process.
+        A fixed number makes the fourth run of these tests fail on a limit that
+        has nothing to do with what is being tested.
+        """
+        import random
+
+        return f"+99890{random.randint(1000000, 9999999):07d}"[:13]
+
+    @staticmethod
     def _configure(monkeypatch, recorder: Recorder) -> None:
         from app.config import settings
         from app.services import auth as auth_service
@@ -308,7 +320,8 @@ class TestRequestOtpWiring:
         )
         self._configure(monkeypatch, recorder)
 
-        result = await request_otp(db_session, "+998907654321")
+        phone = self._phone()
+        result = await request_otp(db_session, phone)
 
         assert result["channel"] == "TELEGRAM"
         assert result["delivery_status"] == "sent"
@@ -320,7 +333,7 @@ class TestRequestOtpWiring:
                     "SELECT telegram_request_id, channel::text, consumed FROM otp_codes"
                     " WHERE phone = :p ORDER BY expires_at DESC LIMIT 1"
                 ),
-                {"p": "+998907654321"},
+                {"p": phone},
             )
         ).one()
         assert row[0] == "req-live"
@@ -336,15 +349,16 @@ class TestRequestOtpWiring:
 
         recorder = Recorder(err("PHONE_NUMBER_NOT_FOUND"))
         self._configure(monkeypatch, recorder)
+        phone = self._phone()
 
         with pytest.raises(GatewayError) as caught:
-            await request_otp(db_session, "+998907654322")
+            await request_otp(db_session, phone)
 
         assert caught.value.code == "TELEGRAM_UNREACHABLE"
         count = (
             await db_session.execute(
                 sql("SELECT count(*) FROM otp_codes WHERE phone = :p"),
-                {"p": "+998907654322"},
+                {"p": phone},
             )
         ).scalar_one()
         assert count == 0
@@ -359,9 +373,10 @@ class TestRequestOtpWiring:
 
         recorder = Recorder(ok({"request_id": "req-x"}), err("BALANCE_NOT_ENOUGH"))
         self._configure(monkeypatch, recorder)
+        phone = self._phone()
 
         with pytest.raises(GatewayError):
-            await request_otp(db_session, "+998907654323")
+            await request_otp(db_session, phone)
 
         row = (
             await db_session.execute(
@@ -369,7 +384,7 @@ class TestRequestOtpWiring:
                     "SELECT consumed, delivery_error FROM otp_codes"
                     " WHERE phone = :p ORDER BY expires_at DESC LIMIT 1"
                 ),
-                {"p": "+998907654323"},
+                {"p": phone},
             )
         ).one()
         assert row[0] is True

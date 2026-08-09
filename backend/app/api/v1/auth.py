@@ -7,7 +7,11 @@ token stays in memory on the client.
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import text
 
 from app.api.deps import CurrentUser, DbSession
 from app.config import settings
@@ -21,6 +25,7 @@ from app.schemas.auth import (
     TokenPairOut,
     UserOut,
 )
+from app.schemas.common import GeoPoint
 from app.services.auth import (
     demo_login,
     issue_tokens,
@@ -29,6 +34,7 @@ from app.services.auth import (
     serialize_user,
     verify_otp,
 )
+from app.services.fx import all_rates
 
 router = APIRouter()
 
@@ -134,3 +140,61 @@ async def logout(response: Response) -> dict[str, bool]:
 )
 async def me(user: CurrentUser) -> UserOut:
     return UserOut(**serialize_user(user))
+
+
+class ProfileIn(BaseModel):
+    """Fields a user may change about themselves.
+
+    Phone is absent on purpose: it is the identity this account is keyed on, and
+    changing it would need its own OTP round trip to prove the new number.
+    Roles are absent because a user must not be able to promote themselves.
+    """
+
+    full_name: str | None = Field(default=None, min_length=2, max_length=160)
+    company_name: str | None = Field(default=None, max_length=160)
+    tax_id: str | None = Field(default=None, max_length=32)
+    locale: str | None = Field(default=None, min_length=2, max_length=2)
+    home_location: GeoPoint | None = None
+
+
+@router.patch(
+    "/me",
+    response_model=UserOut,
+    tags=["auth"],
+    summary="Update the caller's own profile",
+)
+async def update_me(
+    payload: ProfileIn, session: DbSession, user: CurrentUser
+) -> UserOut:
+    """Partial update — only the fields actually sent are touched."""
+    changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+
+    for field in ("full_name", "company_name", "tax_id", "locale"):
+        if field in changes:
+            setattr(user, field, changes[field])
+
+    if payload.home_location is not None:
+        await session.execute(
+            text(
+                "UPDATE users SET home_location = ST_GeogFromText(:wkt) WHERE id = :id"
+            ),
+            {"wkt": f"SRID=4326;{payload.home_location.to_wkt()}", "id": user.id},
+        )
+
+    await session.commit()
+    await session.refresh(user)
+    return UserOut(**serialize_user(user))
+
+
+@router.get(
+    "/fx-rates",
+    tags=["auth"],
+    summary="Conversion rates into UZS",
+    description=(
+        "Every sum is stored in UZS. The client uses these to render a price in "
+        "the currency it was entered in, and to preview a conversion before "
+        "posting."
+    ),
+)
+async def fx_rates(session: DbSession) -> dict[str, Any]:
+    return {"base": "UZS", "rates": await all_rates(session)}

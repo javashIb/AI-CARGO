@@ -51,6 +51,10 @@ class UserOut(BaseModel):
     rating_count: int
     completed_trips: int
     is_verified: bool
+    #: Authoritative verification state. `is_verified` is its boolean shadow,
+    #: kept because the web app reads it; the mobile app branches on this.
+    verification_status: str = "DRAFT"
+    rejection_reason: str | None = None
 
 
 class TokenPairOut(BaseModel):
