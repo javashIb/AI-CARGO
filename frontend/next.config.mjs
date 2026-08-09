@@ -41,6 +41,9 @@ const nextConfig = {
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${API_PROXY_TARGET}/api/:path*` },
+      // Documents stored on local disk are served by the API. With Vercel Blob
+      // configured the stored URLs are absolute and this route is never hit.
+      { source: "/uploads/:path*", destination: `${API_PROXY_TARGET}/uploads/:path*` },
       { source: "/health", destination: `${API_PROXY_TARGET}/health` },
       { source: "/docs", destination: `${API_PROXY_TARGET}/docs` },
       { source: "/openapi.json", destination: `${API_PROXY_TARGET}/openapi.json` },

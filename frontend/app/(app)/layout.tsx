@@ -10,6 +10,7 @@ import {
   LogOut,
   Map as MapIcon,
   Radar,
+  ShieldCheck,
   Store,
   Truck,
 } from "lucide-react";
@@ -30,6 +31,7 @@ const ICONS: Record<NavIcon, typeof Gauge> = {
   map: MapIcon,
   trade: Store,
   impact: LineChart,
+  verify: ShieldCheck,
 };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {

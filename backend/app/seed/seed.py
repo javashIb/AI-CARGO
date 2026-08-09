@@ -94,6 +94,9 @@ N_HISTORIC_TRIPS = 200
 DEMO_SHIPPER_PHONE = "+998901111111"
 DEMO_CARRIER_PHONE = "+998902222222"
 DEMO_BUYER_PHONE = "+998903333333"
+#: Reviews driver and vehicle documents. Needed from the moment the mobile app
+#: exists: a driver submits paperwork and somebody has to look at it.
+DEMO_ADMIN_PHONE = "+998904444444"
 
 #: kg of CO₂ per litre of diesel burned — the figure behind every green number
 #: on the impact dashboard.
@@ -220,7 +223,9 @@ def build_users(rng: random.Random, now: datetime) -> tuple[list[dict], dict[str
         return row
 
     # --- demo personas: stable phones, high trust, verified ---
-    taken.update({DEMO_SHIPPER_PHONE, DEMO_CARRIER_PHONE, DEMO_BUYER_PHONE})
+    taken.update(
+        {DEMO_SHIPPER_PHONE, DEMO_CARRIER_PHONE, DEMO_BUYER_PHONE, DEMO_ADMIN_PHONE}
+    )
     demo_shipper = add(
         DEMO_SHIPPER_PHONE,
         [UserRole.SHIPPER],
@@ -250,6 +255,18 @@ def build_users(rng: random.Random, now: datetime) -> tuple[list[dict], dict[str
         completed=38,
         verified=True,
         name="Nilufar Qodirova",
+    )
+    # Deliberately ADMIN only. Giving the reviewer a second role would put them
+    # on both sides of a decision about their own paperwork.
+    add(
+        DEMO_ADMIN_PHONE,
+        [UserRole.ADMIN],
+        company="YUKAI Operatsiya markazi",
+        city="Tashkent",
+        rating=5.0,
+        completed=0,
+        verified=True,
+        name="Operator",
     )
     shippers.append(demo_shipper)
     carriers.append(demo_carrier)
