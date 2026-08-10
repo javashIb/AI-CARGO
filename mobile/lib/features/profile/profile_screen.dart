@@ -135,7 +135,12 @@ class _GuestCard extends ConsumerWidget {
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: () => context.push('/login'),
+              // A guest signing up has never seen the role step — onboarding only runs on
+      // a first launch, and "Browse as guest" skips past it. Sending them
+      // straight to /login created the account with the server's default role,
+      // so a driver landed on the shipper dashboard with no truck, no bidding,
+      // and no way back to the question.
+      onPressed: () => context.push('/onboarding/role'),
               child: Text(l.actionSignIn),
             ),
           ),

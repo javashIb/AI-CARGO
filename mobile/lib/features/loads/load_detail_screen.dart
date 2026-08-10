@@ -145,7 +145,7 @@ class _Body extends ConsumerWidget {
               const SizedBox(height: 24),
               if (!auth.isAuthenticated)
                 FilledButton(
-                  onPressed: () => context.push('/login'),
+                  onPressed: () => context.push('/onboarding/role'),
                   child: Text(l.guestSignUp),
                 )
               else if (isDriver && load.status == 'OPEN')

@@ -207,7 +207,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           style: const TextStyle(fontSize: 18, letterSpacing: 1),
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
-            LengthLimitingTextInputFormatter(20),
+            // "+998 " plus nine digits. Twenty let a user type sixteen digits
+            // and then be told to "enter the full phone number".
+            LengthLimitingTextInputFormatter(14),
           ],
           decoration: InputDecoration(hintText: l.loginPhoneHint),
           onChanged: (_) => setState(() => _error = null),

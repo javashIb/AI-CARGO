@@ -36,6 +36,7 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
   String _cargoType = 'GENERAL';
   String _currency = 'UZS';
   PaymentType _paymentType = PaymentType.cash;
+
   /// Empty means any trailer will do — the same convention the
   /// backend uses for allowed_v_types.
   final Set<String> _bodyTypes = {};
@@ -122,7 +123,9 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
             TextFormField(
               controller: _title,
               decoration: InputDecoration(labelText: l.loadTitleLabel),
-              validator: (v) => (v == null || v.trim().length < 3) ? l.errorGeneric : null,
+              validator: (v) => (v == null || v.trim().length < 3)
+                  ? l.validationRequired
+                  : null,
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
@@ -133,7 +136,9 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
               items: [
                 for (final type in Labels.cargoTypes)
                   DropdownMenuItem(
-                      value: type, child: Text(Labels.cargoType(context, type))),
+                    value: type,
+                    child: Text(Labels.cargoType(context, type)),
+                  ),
               ],
               onChanged: (v) => setState(() => _cargoType = v!),
             ),
@@ -145,18 +150,22 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
                     controller: _weight,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(labelText: l.loadWeight),
-                    validator: (v) =>
-                        (int.tryParse(v ?? '') ?? 0) <= 0 ? l.errorGeneric : null,
+                    validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
+                        ? l.validationPositive
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: TextFormField(
                     controller: _volume,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: InputDecoration(labelText: l.loadVolume),
-                    validator: (v) =>
-                        (double.tryParse(v ?? '') ?? 0) <= 0 ? l.errorGeneric : null,
+                    validator: (v) => (double.tryParse(v ?? '') ?? 0) <= 0
+                        ? l.validationPositive
+                        : null,
                   ),
                 ),
               ],
@@ -170,13 +179,17 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
               items: [
                 for (final type in PaymentType.values)
                   DropdownMenuItem(
-                      value: type, child: Text(Labels.payment(context, type))),
+                    value: type,
+                    child: Text(Labels.payment(context, type)),
+                  ),
               ],
               onChanged: (v) => setState(() => _paymentType = v!),
             ),
             const SizedBox(height: 16),
-            Text(l.loadBodyType,
-                style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
+            Text(
+              l.loadBodyType,
+              style: const TextStyle(color: AppTheme.muted, fontSize: 13),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -196,8 +209,10 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
             ),
             if (_bodyTypes.isEmpty) ...[
               const SizedBox(height: 6),
-              Text(l.loadBodyAny,
-                  style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+              Text(
+                l.loadBodyAny,
+                style: const TextStyle(color: AppTheme.muted, fontSize: 11),
+              ),
             ],
             const SizedBox(height: 20),
             _CitySelect(
@@ -209,7 +224,9 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
             TextFormField(
               controller: _pickupAddress,
               decoration: InputDecoration(labelText: l.loadPickupAddress),
-              validator: (v) => (v == null || v.trim().length < 3) ? l.errorGeneric : null,
+              validator: (v) => (v == null || v.trim().length < 3)
+                  ? l.validationRequired
+                  : null,
             ),
             const SizedBox(height: 12),
             _CitySelect(
@@ -221,7 +238,9 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
             TextFormField(
               controller: _dropoffAddress,
               decoration: InputDecoration(labelText: l.loadDropoffAddress),
-              validator: (v) => (v == null || v.trim().length < 3) ? l.errorGeneric : null,
+              validator: (v) => (v == null || v.trim().length < 3)
+                  ? l.validationRequired
+                  : null,
             ),
             const SizedBox(height: 20),
             _DateField(
@@ -247,8 +266,9 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
                     controller: _budgetMin,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(labelText: l.loadBudgetMin),
-                    validator: (v) =>
-                        (int.tryParse(v ?? '') ?? 0) <= 0 ? l.errorGeneric : null,
+                    validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
+                        ? l.validationPositive
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -257,8 +277,9 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
                     controller: _budgetMax,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(labelText: l.loadBudgetMax),
-                    validator: (v) =>
-                        (int.tryParse(v ?? '') ?? 0) <= 0 ? l.errorGeneric : null,
+                    validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
+                        ? l.validationPositive
+                        : null,
                   ),
                 ),
               ],
@@ -279,7 +300,10 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
               onPressed: _busy ? null : _submit,
               child: _busy
                   ? const SizedBox(
-                      height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : Text(l.actionSubmit),
             ),
           ],
@@ -290,7 +314,11 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
 }
 
 class _CitySelect extends StatelessWidget {
-  const _CitySelect({required this.label, required this.value, required this.onChanged});
+  const _CitySelect({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
 
   final String label;
   final String value;
@@ -313,7 +341,11 @@ class _CitySelect extends StatelessWidget {
 }
 
 class _DateField extends StatelessWidget {
-  const _DateField({required this.label, required this.value, required this.onChanged});
+  const _DateField({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
 
   final String label;
   final DateTime value;
@@ -336,13 +368,15 @@ class _DateField extends StatelessWidget {
             context: context,
             initialTime: TimeOfDay.fromDateTime(value),
           );
-          onChanged(DateTime(
-            date.year,
-            date.month,
-            date.day,
-            time?.hour ?? value.hour,
-            time?.minute ?? value.minute,
-          ));
+          onChanged(
+            DateTime(
+              date.year,
+              date.month,
+              date.day,
+              time?.hour ?? value.hour,
+              time?.minute ?? value.minute,
+            ),
+          );
         },
         borderRadius: BorderRadius.circular(12),
         child: InputDecorator(
@@ -350,11 +384,17 @@ class _DateField extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${value.day.toString().padLeft(2, '0')}.'
-                  '${value.month.toString().padLeft(2, '0')} '
-                  '${value.hour.toString().padLeft(2, '0')}:'
-                  '${value.minute.toString().padLeft(2, '0')}'),
-              const Icon(Icons.calendar_today_outlined, size: 16, color: AppTheme.muted),
+              Text(
+                '${value.day.toString().padLeft(2, '0')}.'
+                '${value.month.toString().padLeft(2, '0')} '
+                '${value.hour.toString().padLeft(2, '0')}:'
+                '${value.minute.toString().padLeft(2, '0')}',
+              ),
+              const Icon(
+                Icons.calendar_today_outlined,
+                size: 16,
+                color: AppTheme.muted,
+              ),
             ],
           ),
         ),

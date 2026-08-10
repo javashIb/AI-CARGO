@@ -38,7 +38,15 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_plate, _make, _model, _year, _capacity, _volume, _trailerType]) {
+    for (final c in [
+      _plate,
+      _make,
+      _model,
+      _year,
+      _capacity,
+      _volume,
+      _trailerType,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -95,8 +103,9 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
                 labelText: l.vehiclePlate,
                 hintText: l.vehiclePlateHint,
               ),
-              validator: (v) =>
-                  (v == null || v.trim().length < 3) ? l.errorGeneric : null,
+              validator: (v) => (v == null || v.trim().length < 3)
+                  ? l.validationRequired
+                  : null,
             ),
             const SizedBox(height: 12),
             Row(
@@ -126,7 +135,9 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
                 final year = int.tryParse(v);
                 // Matches the CHECK constraint on the column, so an impossible
                 // year is caught here rather than as a database error.
-                if (year == null || year < 1950 || year > 2100) return l.errorGeneric;
+                if (year == null || year < 1950 || year > 2100) {
+                  return l.validationYear;
+                }
                 return null;
               },
             ),
@@ -139,7 +150,9 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
               items: [
                 for (final type in Labels.vehicleTypes)
                   DropdownMenuItem(
-                      value: type, child: Text(Labels.vehicleType(context, type))),
+                    value: type,
+                    child: Text(Labels.vehicleType(context, type)),
+                  ),
               ],
               onChanged: (v) => setState(() => _vType = v!),
             ),
@@ -151,18 +164,22 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
                     controller: _capacity,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(labelText: l.vehicleCapacity),
-                    validator: (v) =>
-                        (int.tryParse(v ?? '') ?? 0) <= 0 ? l.errorGeneric : null,
+                    validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
+                        ? l.validationPositive
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: TextFormField(
                     controller: _volume,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: InputDecoration(labelText: l.vehicleVolume),
-                    validator: (v) =>
-                        (double.tryParse(v ?? '') ?? 0) <= 0 ? l.errorGeneric : null,
+                    validator: (v) => (double.tryParse(v ?? '') ?? 0) <= 0
+                        ? l.validationPositive
+                        : null,
                   ),
                 ),
               ],
@@ -205,7 +222,10 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
               onPressed: _busy ? null : _submit,
               child: _busy
                   ? const SizedBox(
-                      height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : Text(l.actionSave),
             ),
           ],

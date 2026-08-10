@@ -68,6 +68,85 @@ class LUz extends L {
       'Serverda xatolik. Birozdan so\'ng urinib ko\'ring.';
 
   @override
+  String get errorNotFound => 'Topilmadi';
+
+  @override
+  String get errorNotYours => 'Bu sizga tegishli emas';
+
+  @override
+  String get errorForbidden => 'Bunga ruxsatingiz yo\'q';
+
+  @override
+  String get errorSessionExpired => 'Seans tugadi. Qaytadan kiring.';
+
+  @override
+  String get errorAccountInactive => 'Hisob bloklangan';
+
+  @override
+  String get errorOtpInvalid => 'Kod noto\'g\'ri';
+
+  @override
+  String get errorOtpExpired => 'Kod muddati tugagan. Yangisini so\'rang.';
+
+  @override
+  String get errorOtpAttempts => 'Urinishlar tugadi. Yangi kod so\'rang.';
+
+  @override
+  String get errorOtpRateLimited =>
+      'Juda ko\'p so\'rov. Birozdan keyin urinib ko\'ring.';
+
+  @override
+  String get errorLoadNotOpen => 'Bu yuk endi takliflar qabul qilmaydi';
+
+  @override
+  String get errorBidNotPending => 'Bu taklif allaqachon ko\'rib chiqilgan';
+
+  @override
+  String get errorTripTransition =>
+      'Reys holatini bunday o\'zgartirib bo\'lmaydi';
+
+  @override
+  String get errorDocumentsIncomplete => 'Avval barcha hujjatlarni yuklang';
+
+  @override
+  String get errorAlreadySubmitted => 'Allaqachon ko\'rib chiqilmoqda';
+
+  @override
+  String get errorDocumentLocked =>
+      'Ko\'rib chiqish davomida hujjatlarni o\'zgartirib bo\'lmaydi';
+
+  @override
+  String get errorReasonRequired => 'Sabab ko\'rsatilishi shart';
+
+  @override
+  String get errorBudgetRange =>
+      'Maksimal byudjet minimaldan kam bo\'lmasligi kerak';
+
+  @override
+  String get errorCapacityExceeds =>
+      'Bo\'sh sig\'im transport sig\'imidan oshib ketdi';
+
+  @override
+  String get errorWindowInPast => 'Sana kelajakda bo\'lishi kerak';
+
+  @override
+  String get errorFxMissing =>
+      'Valyuta kursi mavjud emas. Keyinroq urinib ko\'ring.';
+
+  @override
+  String get errorStorageUnavailable =>
+      'Yuklash hozircha ishlamaydi. Keyinroq urinib ko\'ring.';
+
+  @override
+  String get validationRequired => 'To\'ldirilishi shart';
+
+  @override
+  String get validationPositive => 'Noldan katta son kiriting';
+
+  @override
+  String get validationYear => 'Yil 1950 va 2100 orasida bo\'lishi kerak';
+
+  @override
   String get emptyGeneric => 'Hozircha ma\'lumot yo\'q';
 
   @override

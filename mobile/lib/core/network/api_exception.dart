@@ -41,6 +41,11 @@ class ApiException implements Exception {
       statusCode == 401 || code == 'NOT_AUTHENTICATED' || code == 'TOKEN_EXPIRED';
 
   /// A message in the user's language.
+  ///
+  /// Every code the API can return to this app is mapped. The fallback exists
+  /// for codes added server-side later, but it is a last resort: the server
+  /// writes its messages in Uzbek, so falling through used to put "Kod
+  /// noto'g'ri" in front of a user reading the app in English or Russian.
   String localized(BuildContext context) {
     final l = L.of(context);
     return switch (code) {
@@ -49,10 +54,62 @@ class ApiException implements Exception {
       'INTERNAL_ERROR' || 'BAD_GATEWAY' => l.errorServer,
       'TELEGRAM_UNREACHABLE' => l.loginNoTelegram,
       'INVALID_PHONE' => l.loginInvalidPhone,
-      'DRIVER_NOT_VERIFIED' => l.loadNeedsVerification,
       'UPLOAD_REJECTED' => l.docTooLarge,
-      // Codes without a translation fall back to the server's own wording,
-      // which is at least accurate and specific.
+
+      // Signing in.
+      'OTP_INVALID' => l.errorOtpInvalid,
+      'OTP_NOT_FOUND' => l.errorOtpExpired,
+      'OTP_ATTEMPTS_EXCEEDED' => l.errorOtpAttempts,
+      'OTP_RATE_LIMITED' => l.errorOtpRateLimited,
+      'NOT_AUTHENTICATED' ||
+      'TOKEN_EXPIRED' ||
+      'TOKEN_INVALID' ||
+      'TOKEN_WRONG_TYPE' ||
+      'NO_REFRESH_TOKEN' =>
+        l.errorSessionExpired,
+      'ACCOUNT_INACTIVE' => l.errorAccountInactive,
+      'INSUFFICIENT_ROLE' || 'ADMIN_ONLY' => l.errorForbidden,
+
+      // Reaching for something that is gone, or was never yours.
+      'LOAD_NOT_FOUND' ||
+      'VEHICLE_NOT_FOUND' ||
+      'LISTING_NOT_FOUND' ||
+      'TRIP_NOT_FOUND' ||
+      'BID_NOT_FOUND' ||
+      'DOCUMENT_NOT_FOUND' ||
+      'NOTIFICATION_NOT_FOUND' ||
+      'MATCH_NOT_FOUND' ||
+      'USER_NOT_FOUND' ||
+      'TRADE_REQUEST_NOT_FOUND' =>
+        l.errorNotFound,
+      'NOT_LOAD_OWNER' ||
+      'NOT_VEHICLE_OWNER' ||
+      'NOT_LISTING_OWNER' ||
+      'NOT_TRIP_PARTICIPANT' ||
+      'NOT_DOCUMENT_OWNER' =>
+        l.errorNotYours,
+
+      // The marketplace moved on while this screen was open.
+      'LOAD_NOT_OPEN' => l.errorLoadNotOpen,
+      'BID_NOT_PENDING' => l.errorBidNotPending,
+      'INVALID_TRIP_TRANSITION' => l.errorTripTransition,
+      'REQUEST_NOT_ACTIVE' || 'QUOTE_NOT_AVAILABLE' => l.errorNotFound,
+
+      // Verification.
+      'DRIVER_NOT_VERIFIED' || 'VEHICLE_NOT_VERIFIED' => l.loadNeedsVerification,
+      'DOCUMENTS_INCOMPLETE' => l.errorDocumentsIncomplete,
+      'ALREADY_SUBMITTED' || 'VERIFICATION_IN_REVIEW' => l.errorAlreadySubmitted,
+      'DOCUMENT_LOCKED' => l.errorDocumentLocked,
+      'REASON_REQUIRED' => l.errorReasonRequired,
+
+      // Form input the server rejected.
+      'BUDGET_RANGE_INVALID' => l.errorBudgetRange,
+      'CAPACITY_EXCEEDS_VEHICLE' => l.errorCapacityExceeds,
+      'WINDOW_IN_PAST' => l.errorWindowInPast,
+      'FX_RATE_MISSING' => l.errorFxMissing,
+      'STORAGE_UNAVAILABLE' || 'STORAGE_NOT_CONFIGURED' =>
+        l.errorStorageUnavailable,
+
       _ => message.isNotEmpty ? message : l.errorGeneric,
     };
   }

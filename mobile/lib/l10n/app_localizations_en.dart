@@ -67,6 +67,80 @@ class LEn extends L {
   String get errorServer => 'Server error. Try again shortly.';
 
   @override
+  String get errorNotFound => 'Not found';
+
+  @override
+  String get errorNotYours => 'This does not belong to you';
+
+  @override
+  String get errorForbidden => 'You do not have permission for this';
+
+  @override
+  String get errorSessionExpired => 'Session expired. Sign in again.';
+
+  @override
+  String get errorAccountInactive => 'Account is blocked';
+
+  @override
+  String get errorOtpInvalid => 'The code is incorrect';
+
+  @override
+  String get errorOtpExpired => 'The code has expired. Request a new one.';
+
+  @override
+  String get errorOtpAttempts => 'Too many attempts. Request a new code.';
+
+  @override
+  String get errorOtpRateLimited => 'Too many requests. Try again shortly.';
+
+  @override
+  String get errorLoadNotOpen => 'This cargo is no longer accepting bids';
+
+  @override
+  String get errorBidNotPending => 'This offer has already been handled';
+
+  @override
+  String get errorTripTransition => 'The trip cannot move to that status';
+
+  @override
+  String get errorDocumentsIncomplete => 'Upload every document first';
+
+  @override
+  String get errorAlreadySubmitted => 'Already under review';
+
+  @override
+  String get errorDocumentLocked =>
+      'Documents cannot be changed while under review';
+
+  @override
+  String get errorReasonRequired => 'A reason is required';
+
+  @override
+  String get errorBudgetRange => 'Maximum budget cannot be below the minimum';
+
+  @override
+  String get errorCapacityExceeds => 'Free capacity exceeds the truck capacity';
+
+  @override
+  String get errorWindowInPast => 'The date must be in the future';
+
+  @override
+  String get errorFxMissing => 'Exchange rate unavailable. Try again later.';
+
+  @override
+  String get errorStorageUnavailable =>
+      'Upload is unavailable. Try again later.';
+
+  @override
+  String get validationRequired => 'Required';
+
+  @override
+  String get validationPositive => 'Enter a number greater than zero';
+
+  @override
+  String get validationYear => 'Year must be between 1950 and 2100';
+
+  @override
   String get emptyGeneric => 'Nothing here yet';
 
   @override

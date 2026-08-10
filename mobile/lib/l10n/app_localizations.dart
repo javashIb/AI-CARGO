@@ -213,6 +213,150 @@ abstract class L {
   /// **'Serverda xatolik. Birozdan so\'ng urinib ko\'ring.'**
   String get errorServer;
 
+  /// No description provided for @errorNotFound.
+  ///
+  /// In uz, this message translates to:
+  /// **'Topilmadi'**
+  String get errorNotFound;
+
+  /// No description provided for @errorNotYours.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu sizga tegishli emas'**
+  String get errorNotYours;
+
+  /// No description provided for @errorForbidden.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bunga ruxsatingiz yo\'q'**
+  String get errorForbidden;
+
+  /// No description provided for @errorSessionExpired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Seans tugadi. Qaytadan kiring.'**
+  String get errorSessionExpired;
+
+  /// No description provided for @errorAccountInactive.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hisob bloklangan'**
+  String get errorAccountInactive;
+
+  /// No description provided for @errorOtpInvalid.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kod noto\'g\'ri'**
+  String get errorOtpInvalid;
+
+  /// No description provided for @errorOtpExpired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kod muddati tugagan. Yangisini so\'rang.'**
+  String get errorOtpExpired;
+
+  /// No description provided for @errorOtpAttempts.
+  ///
+  /// In uz, this message translates to:
+  /// **'Urinishlar tugadi. Yangi kod so\'rang.'**
+  String get errorOtpAttempts;
+
+  /// No description provided for @errorOtpRateLimited.
+  ///
+  /// In uz, this message translates to:
+  /// **'Juda ko\'p so\'rov. Birozdan keyin urinib ko\'ring.'**
+  String get errorOtpRateLimited;
+
+  /// No description provided for @errorLoadNotOpen.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu yuk endi takliflar qabul qilmaydi'**
+  String get errorLoadNotOpen;
+
+  /// No description provided for @errorBidNotPending.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu taklif allaqachon ko\'rib chiqilgan'**
+  String get errorBidNotPending;
+
+  /// No description provided for @errorTripTransition.
+  ///
+  /// In uz, this message translates to:
+  /// **'Reys holatini bunday o\'zgartirib bo\'lmaydi'**
+  String get errorTripTransition;
+
+  /// No description provided for @errorDocumentsIncomplete.
+  ///
+  /// In uz, this message translates to:
+  /// **'Avval barcha hujjatlarni yuklang'**
+  String get errorDocumentsIncomplete;
+
+  /// No description provided for @errorAlreadySubmitted.
+  ///
+  /// In uz, this message translates to:
+  /// **'Allaqachon ko\'rib chiqilmoqda'**
+  String get errorAlreadySubmitted;
+
+  /// No description provided for @errorDocumentLocked.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ko\'rib chiqish davomida hujjatlarni o\'zgartirib bo\'lmaydi'**
+  String get errorDocumentLocked;
+
+  /// No description provided for @errorReasonRequired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sabab ko\'rsatilishi shart'**
+  String get errorReasonRequired;
+
+  /// No description provided for @errorBudgetRange.
+  ///
+  /// In uz, this message translates to:
+  /// **'Maksimal byudjet minimaldan kam bo\'lmasligi kerak'**
+  String get errorBudgetRange;
+
+  /// No description provided for @errorCapacityExceeds.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bo\'sh sig\'im transport sig\'imidan oshib ketdi'**
+  String get errorCapacityExceeds;
+
+  /// No description provided for @errorWindowInPast.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sana kelajakda bo\'lishi kerak'**
+  String get errorWindowInPast;
+
+  /// No description provided for @errorFxMissing.
+  ///
+  /// In uz, this message translates to:
+  /// **'Valyuta kursi mavjud emas. Keyinroq urinib ko\'ring.'**
+  String get errorFxMissing;
+
+  /// No description provided for @errorStorageUnavailable.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yuklash hozircha ishlamaydi. Keyinroq urinib ko\'ring.'**
+  String get errorStorageUnavailable;
+
+  /// No description provided for @validationRequired.
+  ///
+  /// In uz, this message translates to:
+  /// **'To\'ldirilishi shart'**
+  String get validationRequired;
+
+  /// No description provided for @validationPositive.
+  ///
+  /// In uz, this message translates to:
+  /// **'Noldan katta son kiriting'**
+  String get validationPositive;
+
+  /// No description provided for @validationYear.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yil 1950 va 2100 orasida bo\'lishi kerak'**
+  String get validationYear;
+
   /// No description provided for @emptyGeneric.
   ///
   /// In uz, this message translates to:

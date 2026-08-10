@@ -1,5 +1,8 @@
 import 'package:ai_cargo/core/format.dart';
 import 'package:ai_cargo/core/models/models.dart';
+import 'package:ai_cargo/core/network/api_exception.dart';
+import 'package:ai_cargo/l10n/app_localizations.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Unit tests for the pure logic the UI depends on.
@@ -250,6 +253,71 @@ void main() {
     test('an accepted bid is no longer pending', () {
       final bid = Bid.fromJson({'id': 'b2', 'status': 'ACCEPTED'});
       expect(bid.isPending, isFalse);
+    });
+  });
+
+  group('ApiException.localized', () {
+    /// A context carrying real generated localizations for `locale`.
+    Future<BuildContext> contextFor(WidgetTester tester, String locale) async {
+      late BuildContext captured;
+      await tester.pumpWidget(
+        Localizations(
+          locale: Locale(locale),
+          delegates: L.localizationsDelegates,
+          child: Builder(
+            builder: (context) {
+              captured = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return captured;
+    }
+
+    testWidgets('translates the server code instead of echoing its message',
+        (tester) async {
+      // The API writes its messages in Uzbek. Echoing them put "Kod noto'g'ri"
+      // in front of a user reading the app in English.
+      const wrongCode =
+          ApiException(code: 'OTP_INVALID', message: "Kod noto'g'ri");
+
+      expect(wrongCode.localized(await contextFor(tester, 'en')),
+          'The code is incorrect');
+      expect(wrongCode.localized(await contextFor(tester, 'ru')), 'Неверный код');
+      expect(wrongCode.localized(await contextFor(tester, 'uz')), "Kod noto'g'ri");
+    });
+
+    testWidgets('every code the API can return has a translation',
+        (tester) async {
+      final context = await contextFor(tester, 'en');
+      // Kept in step with `grep -rho 'code="[A-Z_]*"' backend/app`. A new
+      // server code with no entry here falls back to Uzbek in every language.
+      const codes = [
+        'OTP_INVALID', 'OTP_NOT_FOUND', 'OTP_ATTEMPTS_EXCEEDED',
+        'OTP_RATE_LIMITED', 'NOT_AUTHENTICATED', 'TOKEN_EXPIRED',
+        'TOKEN_INVALID', 'TOKEN_WRONG_TYPE', 'NO_REFRESH_TOKEN',
+        'ACCOUNT_INACTIVE', 'INSUFFICIENT_ROLE', 'ADMIN_ONLY',
+        'LOAD_NOT_FOUND', 'VEHICLE_NOT_FOUND', 'LISTING_NOT_FOUND',
+        'TRIP_NOT_FOUND', 'BID_NOT_FOUND', 'DOCUMENT_NOT_FOUND',
+        'NOTIFICATION_NOT_FOUND', 'MATCH_NOT_FOUND', 'USER_NOT_FOUND',
+        'TRADE_REQUEST_NOT_FOUND', 'NOT_LOAD_OWNER', 'NOT_VEHICLE_OWNER',
+        'NOT_LISTING_OWNER', 'NOT_TRIP_PARTICIPANT', 'NOT_DOCUMENT_OWNER',
+        'LOAD_NOT_OPEN', 'BID_NOT_PENDING', 'INVALID_TRIP_TRANSITION',
+        'REQUEST_NOT_ACTIVE', 'QUOTE_NOT_AVAILABLE', 'DRIVER_NOT_VERIFIED',
+        'VEHICLE_NOT_VERIFIED', 'DOCUMENTS_INCOMPLETE', 'ALREADY_SUBMITTED',
+        'VERIFICATION_IN_REVIEW', 'DOCUMENT_LOCKED', 'REASON_REQUIRED',
+        'BUDGET_RANGE_INVALID', 'CAPACITY_EXCEEDS_VEHICLE', 'WINDOW_IN_PAST',
+        'FX_RATE_MISSING', 'STORAGE_UNAVAILABLE', 'STORAGE_NOT_CONFIGURED',
+        'TELEGRAM_UNREACHABLE', 'INVALID_PHONE', 'UPLOAD_REJECTED',
+      ];
+
+      for (final code in codes) {
+        const uzbek = 'server matni';
+        final localized =
+            ApiException(code: code, message: uzbek).localized(context);
+        expect(localized, isNot(uzbek), reason: '$code has no translation');
+      }
     });
   });
 }

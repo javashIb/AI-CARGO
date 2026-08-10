@@ -85,12 +85,16 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
       appBar: AppBar(title: Text(l.listingPublish)),
       body: vehicles.when(
         loading: () => const SkeletonList(count: 3),
-        error: (error, _) =>
-            ErrorView(error: error, onRetry: () => ref.invalidate(myVehiclesProvider)),
+        error: (error, _) => ErrorView(
+          error: error,
+          onRetry: () => ref.invalidate(myVehiclesProvider),
+        ),
         data: (list) {
           // Only approved trucks can be advertised. Offering the rest would
           // produce a server rejection the driver cannot act on from here.
-          final usable = list.where((v) => v.verificationStatus.canBid).toList();
+          final usable = list
+              .where((v) => v.verificationStatus.canBid)
+              .toList();
           if (usable.isEmpty) {
             return EmptyView(
               icon: Icons.local_shipping_outlined,
@@ -115,10 +119,7 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
                   decoration: InputDecoration(labelText: l.vehicleTitle),
                   items: [
                     for (final v in usable)
-                      DropdownMenuItem(
-                        value: v.id,
-                        child: Text(v.pickerLabel),
-                      ),
+                      DropdownMenuItem(value: v.id, child: Text(v.pickerLabel)),
                   ],
                   onChanged: (value) => setState(() => _vehicleId = value),
                 ),
@@ -144,7 +145,9 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
                     // Flexible drivers leave this empty — a weaker signal than a
                     // fixed lane, but far better than not listing at all.
                     DropdownMenuItem<String?>(
-                        value: null, child: Text(l.listingAnyDestination)),
+                      value: null,
+                      child: Text(l.listingAnyDestination),
+                    ),
                     for (final city in uzCities.keys)
                       DropdownMenuItem<String?>(value: city, child: Text(city)),
                   ],
@@ -168,19 +171,27 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
                       child: TextFormField(
                         controller: _capacity,
                         keyboardType: TextInputType.number,
-                        decoration: InputDecoration(labelText: l.listingFreeCapacity),
-                        validator: (v) =>
-                            (int.tryParse(v ?? '') ?? 0) <= 0 ? l.errorGeneric : null,
+                        decoration: InputDecoration(
+                          labelText: l.listingFreeCapacity,
+                        ),
+                        validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
+                            ? l.validationPositive
+                            : null,
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: TextFormField(
                         controller: _volume,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(labelText: l.listingFreeVolume),
-                        validator: (v) =>
-                            (double.tryParse(v ?? '') ?? 0) <= 0 ? l.errorGeneric : null,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: l.listingFreeVolume,
+                        ),
+                        validator: (v) => (double.tryParse(v ?? '') ?? 0) <= 0
+                            ? l.validationPositive
+                            : null,
                       ),
                     ),
                   ],
@@ -193,7 +204,9 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
                       child: TextFormField(
                         controller: _price,
                         keyboardType: TextInputType.number,
-                        decoration: InputDecoration(labelText: l.listingPricePerKm),
+                        decoration: InputDecoration(
+                          labelText: l.listingPricePerKm,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -222,7 +235,10 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
                   onPressed: _busy ? null : _submit,
                   child: _busy
                       ? const SizedBox(
-                          height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : Text(l.actionSubmit),
                 ),
               ],
@@ -235,7 +251,11 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
 }
 
 class _DateField extends StatelessWidget {
-  const _DateField({required this.label, required this.value, required this.onChanged});
+  const _DateField({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
 
   final String label;
   final DateTime value;
@@ -254,7 +274,9 @@ class _DateField extends StatelessWidget {
             lastDate: DateTime.now().add(const Duration(days: 60)),
           );
           if (date == null) return;
-          onChanged(DateTime(date.year, date.month, date.day, value.hour, value.minute));
+          onChanged(
+            DateTime(date.year, date.month, date.day, value.hour, value.minute),
+          );
         },
         borderRadius: BorderRadius.circular(12),
         child: InputDecorator(
@@ -262,9 +284,15 @@ class _DateField extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${value.day.toString().padLeft(2, '0')}.'
-                  '${value.month.toString().padLeft(2, '0')}.${value.year}'),
-              const Icon(Icons.calendar_today_outlined, size: 16, color: AppTheme.muted),
+              Text(
+                '${value.day.toString().padLeft(2, '0')}.'
+                '${value.month.toString().padLeft(2, '0')}.${value.year}',
+              ),
+              const Icon(
+                Icons.calendar_today_outlined,
+                size: 16,
+                color: AppTheme.muted,
+              ),
             ],
           ),
         ),

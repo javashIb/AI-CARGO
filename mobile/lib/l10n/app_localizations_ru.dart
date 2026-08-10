@@ -68,6 +68,81 @@ class LRu extends L {
   String get errorServer => 'Ошибка сервера. Попробуйте позже.';
 
   @override
+  String get errorNotFound => 'Не найдено';
+
+  @override
+  String get errorNotYours => 'Это вам не принадлежит';
+
+  @override
+  String get errorForbidden => 'У вас нет доступа';
+
+  @override
+  String get errorSessionExpired => 'Сеанс истёк. Войдите снова.';
+
+  @override
+  String get errorAccountInactive => 'Аккаунт заблокирован';
+
+  @override
+  String get errorOtpInvalid => 'Неверный код';
+
+  @override
+  String get errorOtpExpired => 'Срок кода истёк. Запросите новый.';
+
+  @override
+  String get errorOtpAttempts => 'Слишком много попыток. Запросите новый код.';
+
+  @override
+  String get errorOtpRateLimited => 'Слишком много запросов. Попробуйте позже.';
+
+  @override
+  String get errorLoadNotOpen => 'Этот груз больше не принимает предложения';
+
+  @override
+  String get errorBidNotPending => 'Это предложение уже обработано';
+
+  @override
+  String get errorTripTransition => 'Статус рейса нельзя так изменить';
+
+  @override
+  String get errorDocumentsIncomplete => 'Сначала загрузите все документы';
+
+  @override
+  String get errorAlreadySubmitted => 'Уже на рассмотрении';
+
+  @override
+  String get errorDocumentLocked => 'Документы нельзя менять во время проверки';
+
+  @override
+  String get errorReasonRequired => 'Требуется указать причину';
+
+  @override
+  String get errorBudgetRange =>
+      'Максимальный бюджет не может быть меньше минимального';
+
+  @override
+  String get errorCapacityExceeds =>
+      'Свободная вместимость превышает вместимость транспорта';
+
+  @override
+  String get errorWindowInPast => 'Дата должна быть в будущем';
+
+  @override
+  String get errorFxMissing => 'Курс валюты недоступен. Попробуйте позже.';
+
+  @override
+  String get errorStorageUnavailable =>
+      'Загрузка временно недоступна. Попробуйте позже.';
+
+  @override
+  String get validationRequired => 'Обязательное поле';
+
+  @override
+  String get validationPositive => 'Введите число больше нуля';
+
+  @override
+  String get validationYear => 'Год должен быть между 1950 и 2100';
+
+  @override
   String get emptyGeneric => 'Пока нет данных';
 
   @override

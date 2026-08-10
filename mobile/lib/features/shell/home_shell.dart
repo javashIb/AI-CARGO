@@ -132,6 +132,8 @@ class SignUpPrompt extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(authProvider).isAuthenticated) return const SizedBox.shrink();
-    return GuestBanner(onSignUp: () => context.go('/login'));
+    // See ProfileScreen: a guest has never been asked which side of the
+    // marketplace they are on, so sign-up goes through the role step.
+    return GuestBanner(onSignUp: () => context.push('/onboarding/role'));
   }
 }
