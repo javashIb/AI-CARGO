@@ -56,11 +56,13 @@ _TRIP_SQL = """
            v.id AS vehicle_id, v.plate_number, v.v_type::text AS v_type,
            ST_Y(v.current_location::geometry) AS vehicle_lat,
            ST_X(v.current_location::geometry) AS vehicle_lng,
-           u.full_name AS carrier_name, u.company_name AS carrier_company
+           u.full_name AS carrier_name, u.company_name AS carrier_company,
+           s.full_name AS shipper_name, s.company_name AS shipper_company
     FROM trips t
     JOIN cargo_loads l ON l.id = t.load_id
     JOIN vehicles v    ON v.id = t.vehicle_id
     JOIN users u       ON u.id = t.carrier_id
+    JOIN users s       ON s.id = t.shipper_id
 """
 
 
@@ -91,6 +93,7 @@ def _serialize_trip(row: Any) -> dict[str, Any]:
             "location": GeoPoint.from_row(row["vehicle_lat"], row["vehicle_lng"]),
         },
         "carrier": {"name": row["carrier_name"], "company": row["carrier_company"]},
+        "shipper": {"name": row["shipper_name"], "company": row["shipper_company"]},
     }
 
 
