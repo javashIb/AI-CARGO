@@ -6,6 +6,7 @@ import 'core/providers.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/onboarding_screen.dart';
 import 'features/documents/verification_screen.dart';
+import 'features/listings/listing_detail_screen.dart';
 import 'features/listings/listing_form_screen.dart';
 import 'features/listings/listings_screen.dart';
 import 'features/loads/load_detail_screen.dart';
@@ -92,6 +93,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/listings', builder: (_, __) => const ListingsScreen()),
       GoRoute(path: '/listings/new', builder: (_, __) => const ListingFormScreen()),
+      GoRoute(
+        path: '/listings/:id',
+        builder: (_, state) =>
+            ListingDetailScreen(listingId: state.pathParameters['id']!),
+      ),
       GoRoute(path: '/vehicles', builder: (_, __) => const VehiclesScreen()),
       GoRoute(path: '/vehicles/new', builder: (_, __) => const VehicleFormScreen()),
       GoRoute(path: '/verification', builder: (_, __) => const VerificationScreen()),

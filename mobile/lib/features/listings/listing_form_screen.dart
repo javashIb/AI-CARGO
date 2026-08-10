@@ -117,7 +117,7 @@ class _ListingFormScreenState extends ConsumerState<ListingFormScreen> {
                     for (final v in usable)
                       DropdownMenuItem(
                         value: v.id,
-                        child: Text('${v.plateNumber} · ${v.displayName}'),
+                        child: Text(v.pickerLabel),
                       ),
                   ],
                   onChanged: (value) => setState(() => _vehicleId = value),
