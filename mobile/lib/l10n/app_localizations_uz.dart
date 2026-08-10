@@ -457,6 +457,27 @@ class LUz extends L {
   String get loadCargoType => 'Yuk turi';
 
   @override
+  String get payCash => 'Naqd pul';
+
+  @override
+  String get payTransfer => 'Pul o\'tkazma';
+
+  @override
+  String get payCard => 'Plastik karta';
+
+  @override
+  String get payDeferred => 'Kechiktirilgan to\'lov';
+
+  @override
+  String get loadPaymentType => 'To\'lov turi';
+
+  @override
+  String get loadBodyType => 'Kerakli kuzov turi';
+
+  @override
+  String get loadBodyAny => 'Farqi yo\'q';
+
+  @override
   String get loadPosted => 'Yuk joylandi';
 
   @override

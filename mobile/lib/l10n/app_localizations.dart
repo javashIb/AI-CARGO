@@ -963,6 +963,48 @@ abstract class L {
   /// **'Yuk turi'**
   String get loadCargoType;
 
+  /// No description provided for @payCash.
+  ///
+  /// In uz, this message translates to:
+  /// **'Naqd pul'**
+  String get payCash;
+
+  /// No description provided for @payTransfer.
+  ///
+  /// In uz, this message translates to:
+  /// **'Pul o\'tkazma'**
+  String get payTransfer;
+
+  /// No description provided for @payCard.
+  ///
+  /// In uz, this message translates to:
+  /// **'Plastik karta'**
+  String get payCard;
+
+  /// No description provided for @payDeferred.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kechiktirilgan to\'lov'**
+  String get payDeferred;
+
+  /// No description provided for @loadPaymentType.
+  ///
+  /// In uz, this message translates to:
+  /// **'To\'lov turi'**
+  String get loadPaymentType;
+
+  /// No description provided for @loadBodyType.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kerakli kuzov turi'**
+  String get loadBodyType;
+
+  /// No description provided for @loadBodyAny.
+  ///
+  /// In uz, this message translates to:
+  /// **'Farqi yo\'q'**
+  String get loadBodyAny;
+
   /// No description provided for @loadPosted.
   ///
   /// In uz, this message translates to:

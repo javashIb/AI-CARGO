@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/labels.dart';
+import '../../core/models/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -34,6 +35,10 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
   String _dropoffCity = 'Bukhara';
   String _cargoType = 'GENERAL';
   String _currency = 'UZS';
+  PaymentType _paymentType = PaymentType.cash;
+  /// Empty means any trailer will do — the same convention the
+  /// backend uses for allowed_v_types.
+  final Set<String> _bodyTypes = {};
   DateTime _pickupFrom = DateTime.now().add(const Duration(hours: 12));
   DateTime _pickupUntil = DateTime.now().add(const Duration(hours: 30));
   DateTime _deliverBy = DateTime.now().add(const Duration(days: 3));
@@ -71,6 +76,8 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
       await ref.read(loadsRepositoryProvider).create({
         'title': _title.text.trim(),
         'c_type': _cargoType,
+        'payment_type': _paymentType.wire,
+        'allowed_v_types': _bodyTypes.toList(),
         'weight_kg': int.parse(_weight.text),
         'volume_m3': double.parse(_volume.text),
         'pickup': {'lat': pickup.$1, 'lng': pickup.$2},
@@ -154,6 +161,44 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<PaymentType>(
+              initialValue: _paymentType,
+              isExpanded: true,
+              dropdownColor: AppTheme.surface,
+              decoration: InputDecoration(labelText: l.loadPaymentType),
+              items: [
+                for (final type in PaymentType.values)
+                  DropdownMenuItem(
+                      value: type, child: Text(Labels.payment(context, type))),
+              ],
+              onChanged: (v) => setState(() => _paymentType = v!),
+            ),
+            const SizedBox(height: 16),
+            Text(l.loadBodyType,
+                style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                // Nothing selected is the "any trailer" case, so it needs no
+                // chip of its own — the hint below says so instead.
+                for (final type in Labels.vehicleTypes.take(8))
+                  FilterChip(
+                    label: Text(Labels.vehicleType(context, type)),
+                    selected: _bodyTypes.contains(type),
+                    onSelected: (on) => setState(
+                      () => on ? _bodyTypes.add(type) : _bodyTypes.remove(type),
+                    ),
+                  ),
+              ],
+            ),
+            if (_bodyTypes.isEmpty) ...[
+              const SizedBox(height: 6),
+              Text(l.loadBodyAny,
+                  style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+            ],
             const SizedBox(height: 20),
             _CitySelect(
               label: l.loadPickupCity,

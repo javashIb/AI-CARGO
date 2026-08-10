@@ -27,7 +27,14 @@ from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAtMixin, UUIDMixin
-from app.models.enums import CargoType, CurrencyCode, LoadStatus, VehicleType, pg_enum
+from app.models.enums import (
+    CargoType,
+    CurrencyCode,
+    LoadStatus,
+    PaymentType,
+    VehicleType,
+    pg_enum,
+)
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -85,6 +92,14 @@ class CargoLoad(UUIDMixin, CreatedAtMixin, Base):
 
     budget_min_uzs: Mapped[int] = mapped_column(BigInteger, nullable=False)
     budget_max_uzs: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+    #: How the shipper intends to pay. A filter for drivers, not a payments
+    #: feature — see PaymentType.
+    payment_type: Mapped[PaymentType] = mapped_column(
+        pg_enum(PaymentType, "payment_type"),
+        nullable=False,
+        server_default=text("'CASH'"),
+    )
 
     #: The currency the shipper actually typed, and the rate in force when they
     #: did. The *_uzs columns above stay canonical so scoring and analytics never

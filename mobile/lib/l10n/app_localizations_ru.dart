@@ -456,6 +456,27 @@ class LRu extends L {
   String get loadCargoType => 'Тип груза';
 
   @override
+  String get payCash => 'Наличные';
+
+  @override
+  String get payTransfer => 'Перечисление';
+
+  @override
+  String get payCard => 'Пластиковая карта';
+
+  @override
+  String get payDeferred => 'Отсрочка платежа';
+
+  @override
+  String get loadPaymentType => 'Тип оплаты';
+
+  @override
+  String get loadBodyType => 'Требуемый тип кузова';
+
+  @override
+  String get loadBodyAny => 'Не важно';
+
+  @override
   String get loadPosted => 'Груз размещён';
 
   @override

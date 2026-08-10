@@ -135,6 +135,20 @@ class OfferStatus(str, enum.Enum):
     CANCELLED = "CANCELLED"
 
 
+class PaymentType(str, enum.Enum):
+    """How the shipper intends to pay.
+
+    Not a payments feature — payments are on the CLAUDE.md §1 cut list. This is
+    a filter: cash on delivery and a transfer thirty days later are very
+    different jobs to a driver financing their own fuel.
+    """
+
+    CASH = "CASH"
+    BANK_TRANSFER = "BANK_TRANSFER"
+    CARD = "CARD"
+    DEFERRED = "DEFERRED"
+
+
 class CurrencyCode(str, enum.Enum):
     UZS = "UZS"
     USD = "USD"

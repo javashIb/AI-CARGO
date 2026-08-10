@@ -118,6 +118,18 @@ class _Body extends ConsumerWidget {
               _Row(
                   label: l.loadCargoType,
                   value: Labels.cargoType(context, load.cargoType)),
+              _Row(
+                label: l.loadPaymentType,
+                value: Labels.payment(context, load.paymentType),
+              ),
+              _Row(
+                label: l.loadBodyType,
+                value: load.allowedVTypes.isEmpty
+                    ? l.loadBodyAny
+                    : load.allowedVTypes
+                        .map((t) => Labels.vehicleType(context, t))
+                        .join(', '),
+              ),
               _Row(label: l.loadPickupAddress, value: load.pickupCity),
               _Row(label: l.loadDropoffAddress, value: load.dropoffCity),
               _Row(label: l.loadPickupFrom, value: Fmt.fullDate(load.pickupFrom)),

@@ -58,6 +58,20 @@ void main() {
     });
   });
 
+  group('PaymentType', () {
+    test('parses each wire value', () {
+      expect(PaymentType.parse('BANK_TRANSFER'), PaymentType.bankTransfer);
+      expect(PaymentType.parse('DEFERRED'), PaymentType.deferred);
+    });
+
+    test('an unknown value falls back to cash rather than crashing', () {
+      // The server may add a payment type before the app knows about it; a
+      // list of loads must not blow up because of one unfamiliar row.
+      expect(PaymentType.parse('CRYPTO'), PaymentType.cash);
+      expect(PaymentType.parse(null), PaymentType.cash);
+    });
+  });
+
   group('CargoLoad', () {
     test('parses a payload with missing optional fields', () {
       // A field the app has not been taught about yet must never break a list.
@@ -71,6 +85,47 @@ void main() {
       expect(load.routeKm, 0);
       expect(load.pickup, isNull);
       expect(load.status, 'OPEN');
+    });
+
+    test('reads payment type and required body types', () {
+      final load = CargoLoad.fromJson(const {
+        'id': 'abc',
+        'title': 't',
+        'pickup_city': 'a',
+        'dropoff_city': 'b',
+        'payment_type': 'BANK_TRANSFER',
+        'allowed_v_types': ['REEFER', 'ISOTHERMAL'],
+      });
+      expect(load.paymentType, PaymentType.bankTransfer);
+      expect(load.allowedVTypes, ['REEFER', 'ISOTHERMAL']);
+    });
+
+    test('an empty required-body list means any trailer will do', () {
+      final load = CargoLoad.fromJson(const {
+        'id': 'abc',
+        'title': 't',
+        'pickup_city': 'a',
+        'dropoff_city': 'b',
+      });
+      expect(load.allowedVTypes, isEmpty);
+      expect(load.paymentType, PaymentType.cash);
+    });
+
+    test('a USD budget renders back as the figure the shipper typed', () {
+      // The so'm value is canonical; the entered figure is derived from it, so
+      // the two can never drift apart.
+      final load = CargoLoad.fromJson(const {
+        'id': 'abc',
+        'title': 't',
+        'pickup_city': 'a',
+        'dropoff_city': 'b',
+        'budget_min_uzs': 12650000,
+        'budget_max_uzs': 15180000,
+        'currency': 'USD',
+        'fx_rate_to_uzs': 12650,
+      });
+      expect(load.budgetMinEntered, 1000);
+      expect(load.budgetMaxEntered, 1200);
     });
 
     test('accepts numeric strings, which Postgres NUMERIC serialises as', () {

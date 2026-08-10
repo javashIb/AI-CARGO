@@ -111,6 +111,22 @@ class AppUser {
       );
 }
 
+/// How the shipper will pay. A filter drivers apply before deciding a job is
+/// worth taking — cash on delivery and a transfer in thirty days are very
+/// different propositions when you are financing your own fuel.
+enum PaymentType {
+  cash('CASH'),
+  bankTransfer('BANK_TRANSFER'),
+  card('CARD'),
+  deferred('DEFERRED');
+
+  const PaymentType(this.wire);
+  final String wire;
+
+  static PaymentType parse(Object? value) => PaymentType.values
+      .firstWhere((p) => p.wire == value, orElse: () => PaymentType.cash);
+}
+
 class CargoLoad {
   const CargoLoad({
     required this.id,
@@ -132,6 +148,9 @@ class CargoLoad {
     this.shipperName,
     this.matchCount = 0,
     this.currency = 'UZS',
+    this.fxRateToUzs = 1,
+    this.paymentType = PaymentType.cash,
+    this.allowedVTypes = const [],
   });
 
   final String id;
@@ -153,6 +172,19 @@ class CargoLoad {
   final String? shipperName;
   final int matchCount;
   final String currency;
+  final double fxRateToUzs;
+  final PaymentType paymentType;
+
+  /// Body types this cargo *requires*. Empty means any trailer will do — which
+  /// is deliberately distinct from a vehicle's own `vType`.
+  final List<String> allowedVTypes;
+
+  /// The budget as the shipper entered it. Derived from the canonical so'm
+  /// figure so the two can never drift apart.
+  double get budgetMaxEntered =>
+      currency == 'UZS' ? budgetMaxUzs.toDouble() : budgetMaxUzs / fxRateToUzs;
+  double get budgetMinEntered =>
+      currency == 'UZS' ? budgetMinUzs.toDouble() : budgetMinUzs / fxRateToUzs;
 
   factory CargoLoad.fromJson(Map<String, dynamic> json) => CargoLoad(
         id: json['id']?.toString() ?? '',
@@ -174,6 +206,14 @@ class CargoLoad {
         shipperName: json['shipper_name']?.toString(),
         matchCount: _toInt(json['match_count']),
         currency: json['currency']?.toString() ?? 'UZS',
+        fxRateToUzs: json['fx_rate_to_uzs'] == null
+            ? 1
+            : _toDouble(json['fx_rate_to_uzs']),
+        paymentType: PaymentType.parse(json['payment_type']),
+        allowedVTypes: (json['allowed_v_types'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
       );
 }
 

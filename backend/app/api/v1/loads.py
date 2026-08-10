@@ -15,7 +15,13 @@ from app.api.deps import DbSession, OptionalUser, require_roles
 from app.api.examples import in_hours
 from app.errors import NotFoundError
 from app.matching.geo import road_km
-from app.models.enums import CargoType, CurrencyCode, UserRole, VehicleType
+from app.models.enums import (
+    CargoType,
+    CurrencyCode,
+    PaymentType,
+    UserRole,
+    VehicleType,
+)
 from app.schemas.common import GeoPoint
 from app.services.fx import to_uzs
 
@@ -87,6 +93,9 @@ class LoadCreateIn(BaseModel):
     budget_min: float | None = Field(default=None, gt=0)
     budget_max: float | None = Field(default=None, gt=0)
     currency: CurrencyCode = CurrencyCode.UZS
+    #: How the shipper will pay. Drivers filter on it before
+    #: deciding whether a job is worth taking at all.
+    payment_type: PaymentType = PaymentType.CASH
 
     @model_validator(mode="after")
     def _budget_present(self) -> LoadCreateIn:
@@ -124,6 +133,9 @@ def _serialize_load(row: Any) -> dict[str, Any]:
         "deliver_by": row["deliver_by"],
         "budget_min_uzs": row["budget_min_uzs"],
         "budget_max_uzs": row["budget_max_uzs"],
+        "currency": row["currency"],
+        "fx_rate_to_uzs": float(row["fx_rate_to_uzs"]),
+        "payment_type": row["payment_type"],
         "status": row["status"],
         "created_at": row["created_at"],
         "match_count": row.get("match_count", 0),
@@ -142,6 +154,8 @@ _LOAD_COLUMNS = """
     l.dropoff_address, l.dropoff_city,
     l.route_km, l.pickup_from, l.pickup_until, l.deliver_by,
     l.budget_min_uzs, l.budget_max_uzs, l.status::text AS status, l.created_at,
+    l.currency::text AS currency, l.fx_rate_to_uzs,
+    l.payment_type::text AS payment_type,
     u.full_name AS shipper_name,
     (SELECT count(*) FROM matches m WHERE m.load_id = l.id) AS match_count
 """
@@ -195,7 +209,7 @@ async def create_load(
                     dropoff_location, dropoff_address, dropoff_city, route_km,
                     pickup_from, pickup_until, deliver_by,
                     budget_min_uzs, budget_max_uzs, status,
-                    currency, fx_rate_to_uzs
+                    currency, fx_rate_to_uzs, payment_type
                 ) VALUES (
                     :shipper_id, :title, :description, CAST(:c_type AS cargo_type),
                     :weight_kg, :volume_m3,
@@ -205,7 +219,8 @@ async def create_load(
                     ST_GeogFromText(:dropoff_wkt), :dropoff_address, :dropoff_city,
                     :route_km, :pickup_from, :pickup_until, :deliver_by,
                     :budget_min_uzs, :budget_max_uzs, 'OPEN',
-                    CAST(:currency AS currency_code), :fx
+                    CAST(:currency AS currency_code), :fx,
+                    CAST(:payment_type AS payment_type)
                 ) RETURNING id
                 """
             ),
@@ -235,6 +250,7 @@ async def create_load(
                 "budget_max_uzs": budget_max,
                 "currency": payload.currency.value,
                 "fx": fx,
+                "payment_type": payload.payment_type.value,
             },
         )
     ).scalar_one()
@@ -261,6 +277,9 @@ async def list_loads(
     max_volume_m3: float | None = Query(None, ge=0),
     v_type: VehicleType | None = Query(
         None, description="Only loads this trailer type may carry"
+    ),
+    payment_type: PaymentType | None = Query(
+        None, description="Only loads paid this way"
     ),
     pickup_after: datetime | None = Query(None),
     pickup_before: datetime | None = Query(None),
@@ -327,6 +346,9 @@ async def list_loads(
             " OR CAST(:v_type AS vehicle_type) = ANY(l.allowed_v_types))"
         )
         params["v_type"] = v_type.value
+    if payment_type is not None:
+        clauses.append("l.payment_type = CAST(:payment_type AS payment_type)")
+        params["payment_type"] = payment_type.value
     if pickup_after is not None:
         clauses.append("l.pickup_until >= :pickup_after")
         params["pickup_after"] = pickup_after

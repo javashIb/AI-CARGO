@@ -454,6 +454,27 @@ class LEn extends L {
   String get loadCargoType => 'Cargo type';
 
   @override
+  String get payCash => 'Cash';
+
+  @override
+  String get payTransfer => 'Bank transfer';
+
+  @override
+  String get payCard => 'Card';
+
+  @override
+  String get payDeferred => 'Deferred payment';
+
+  @override
+  String get loadPaymentType => 'Payment type';
+
+  @override
+  String get loadBodyType => 'Required body type';
+
+  @override
+  String get loadBodyAny => 'Any';
+
+  @override
   String get loadPosted => 'Cargo posted';
 
   @override

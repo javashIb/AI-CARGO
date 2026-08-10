@@ -598,3 +598,129 @@ class TestLoadCurrency:
 
         assert response.status_code == 201
         assert response.json()["budget_min_uzs"] == 1_900_000
+
+
+class TestLoadRequirementFields:
+    """Payment type and required body type, end to end.
+
+    Both are filters a driver uses before deciding a job is worth taking, so
+    they have to survive the round trip — stored, returned, and filterable.
+    A field that saves but never comes back is invisible to the person it was
+    added for.
+    """
+
+    async def _post(
+        self, client: AsyncClient, db_session: AsyncSession, user: User, **over: object
+    ):
+        from datetime import timedelta
+
+        await db_session.execute(
+            text("UPDATE users SET roles = roles || '{SHIPPER}'::user_role[]"
+                 " WHERE id = :u AND NOT ('SHIPPER' = ANY(roles::text[]))"),
+            {"u": user.id},
+        )
+        await db_session.refresh(user)
+        body: dict[str, object] = {
+            "title": "Requirement fields",
+            "c_type": "GENERAL",
+            "weight_kg": 1000,
+            "volume_m3": 10.0,
+            "pickup": {"lat": 41.2995, "lng": 69.2401},
+            "pickup_address": "A street 1",
+            "pickup_city": "Tashkent",
+            "dropoff": {"lat": 39.7747, "lng": 64.4286},
+            "dropoff_address": "B street 2",
+            "dropoff_city": "Bukhara",
+            "pickup_from": (NOW + timedelta(days=1)).isoformat(),
+            "pickup_until": (NOW + timedelta(days=2)).isoformat(),
+            "deliver_by": (NOW + timedelta(days=4)).isoformat(),
+            "budget_min": 1_000_000,
+            "budget_max": 1_200_000,
+            "currency": "UZS",
+        }
+        body.update(over)
+        return await client.post("/api/v1/loads", json=body)
+
+    async def test_payment_type_round_trips(
+        self, api_client: tuple[AsyncClient, User], db_session: AsyncSession
+    ) -> None:
+        client, user = api_client
+
+        created = await self._post(
+            client, db_session, user, payment_type="BANK_TRANSFER"
+        )
+
+        assert created.status_code == 201, created.text
+        assert created.json()["payment_type"] == "BANK_TRANSFER"
+        fetched = await client.get(f"/api/v1/loads/{created.json()['id']}")
+        assert fetched.json()["payment_type"] == "BANK_TRANSFER"
+
+    async def test_payment_type_defaults_to_cash(
+        self, api_client: tuple[AsyncClient, User], db_session: AsyncSession
+    ) -> None:
+        """The web app does not send it and must keep working."""
+        client, user = api_client
+
+        created = await self._post(client, db_session, user)
+
+        assert created.json()["payment_type"] == "CASH"
+
+    async def test_loads_can_be_filtered_by_payment_type(
+        self, api_client: tuple[AsyncClient, User], db_session: AsyncSession
+    ) -> None:
+        client, user = api_client
+        await self._post(client, db_session, user, payment_type="DEFERRED")
+
+        listed = await client.get(
+            "/api/v1/loads", params={"status": "OPEN", "payment_type": "DEFERRED"}
+        )
+
+        items = listed.json()["items"]
+        assert items
+        assert all(i["payment_type"] == "DEFERRED" for i in items)
+
+    async def test_required_body_types_round_trip(
+        self, api_client: tuple[AsyncClient, User], db_session: AsyncSession
+    ) -> None:
+        """The cargo's *required* body type, distinct from a truck's own type."""
+        client, user = api_client
+
+        created = await self._post(
+            client, db_session, user, allowed_v_types=["REEFER", "ISOTHERMAL"]
+        )
+
+        assert created.status_code == 201, created.text
+        assert set(created.json()["allowed_v_types"]) == {"REEFER", "ISOTHERMAL"}
+
+    async def test_a_body_type_filter_matches_loads_that_accept_anything(
+        self, api_client: tuple[AsyncClient, User], db_session: AsyncSession
+    ) -> None:
+        """An empty allowed_v_types means "any trailer" and must still match."""
+        client, user = api_client
+        await self._post(client, db_session, user, allowed_v_types=[])
+
+        listed = await client.get(
+            "/api/v1/loads", params={"status": "OPEN", "v_type": "TENT"}
+        )
+
+        items = listed.json()["items"]
+        assert items
+        assert all(
+            not i["allowed_v_types"] or "TENT" in i["allowed_v_types"] for i in items
+        )
+
+    async def test_currency_and_rate_come_back_with_the_load(
+        self, api_client: tuple[AsyncClient, User], db_session: AsyncSession
+    ) -> None:
+        """Without these the app cannot render the price as it was entered."""
+        client, user = api_client
+
+        created = await self._post(
+            client, db_session, user, budget_min=1000, budget_max=1200, currency="USD"
+        )
+
+        body = created.json()
+        assert body["currency"] == "USD"
+        assert body["fx_rate_to_uzs"] == 12650.0
+        assert body["budget_min_uzs"] == 12_650_000
+        assert body["budget_max_uzs"] == 15_180_000

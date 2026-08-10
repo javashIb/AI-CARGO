@@ -175,6 +175,13 @@
   "loadBudgetMin": "Eng kam",
   "loadBudgetMax": "Eng ko'p",
   "loadCargoType": "Yuk turi",
+  "payCash": "Naqd pul",
+  "payTransfer": "Pul o'tkazma",
+  "payCard": "Plastik karta",
+  "payDeferred": "Kechiktirilgan to'lov",
+  "loadPaymentType": "To'lov turi",
+  "loadBodyType": "Kerakli kuzov turi",
+  "loadBodyAny": "Farqi yo'q",
   "loadPosted": "Yuk joylandi",
   "loadDistance": "{km} km",
   "@loadDistance": {

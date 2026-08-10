@@ -73,6 +73,16 @@ class Labels {
     'LIVESTOCK',
   ];
 
+  static String payment(BuildContext context, PaymentType type) {
+    final l = L.of(context);
+    return switch (type) {
+      PaymentType.cash => l.payCash,
+      PaymentType.bankTransfer => l.payTransfer,
+      PaymentType.card => l.payCard,
+      PaymentType.deferred => l.payDeferred,
+    };
+  }
+
   static String document(BuildContext context, DocumentKind kind) {
     final l = L.of(context);
     return switch (kind) {

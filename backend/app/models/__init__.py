@@ -20,6 +20,7 @@ from app.models.enums import (
     NotificationKind,
     OfferStatus,
     OtpChannel,
+    PaymentType,
     TripStatus,
     UserRole,
     VehicleStatus,
@@ -57,6 +58,7 @@ __all__ = [
     "DevicePlatform",
     "NotificationKind",
     "OtpChannel",
+    "PaymentType",
     # identity
     "User",
     "OtpCode",
