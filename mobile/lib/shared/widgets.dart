@@ -87,10 +87,21 @@ class EmptyView extends StatelessWidget {
 /// A list that flashes a spinner then snaps to content reads as slower than one
 /// that shows its shape immediately, even when the wait is identical.
 class SkeletonList extends StatefulWidget {
-  const SkeletonList({super.key, this.count = 5, this.height = 96});
+  const SkeletonList({
+    super.key,
+    this.count = 5,
+    this.height = 96,
+    this.nested = false,
+  });
 
   final int count;
   final double height;
+
+  /// Set when this sits inside another scroll view. A ListView inside a
+  /// ListView is handed unbounded height and throws, which takes the whole
+  /// surrounding list down with it — the symptom is a screen that renders its
+  /// app bar and then nothing at all.
+  final bool nested;
 
   @override
   State<SkeletonList> createState() => _SkeletonListState();
@@ -113,6 +124,8 @@ class _SkeletonListState extends State<SkeletonList>
   Widget build(BuildContext context) {
     return ListView.separated(
       padding: const EdgeInsets.all(16),
+      shrinkWrap: widget.nested,
+      physics: widget.nested ? const NeverScrollableScrollPhysics() : null,
       itemCount: widget.count,
       separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (_, __) => AnimatedBuilder(

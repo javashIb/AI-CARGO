@@ -43,6 +43,10 @@ class Fmt {
     return _grouped.format(amount);
   }
 
+  /// A grouped integer with no unit, for tiles that label the unit
+  /// separately.
+  static String grouped(num value) => _spaced(_grouped.format(value));
+
   static String km(num value) => '${_spaced(_grouped.format(value.round()))} km';
 
   static String kg(num value) {

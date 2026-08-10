@@ -52,7 +52,9 @@ class LogisticianDashboard extends ConsumerWidget {
                     Expanded(
                       child: StatTile(
                         label: l.logisticianAvailableTrucks,
-                        value: '${data['available_vehicles'] ?? 0}',
+                        // The endpoint calls this `vehicles`; reading a key that does not
+                        // exist rendered a permanent 0.
+                        value: '${data['vehicles'] ?? 0}',
                         tone: AppTheme.route,
                       ),
                     ),
@@ -60,8 +62,10 @@ class LogisticianDashboard extends ConsumerWidget {
                     Expanded(
                       child: StatTile(
                         label: 'km',
-                        value: Fmt.uzsShort(
-                          (data['empty_km_saved'] as num?)?.round() ?? 0,
+                        // The unit lives in the label, so Fmt.km would print
+                        // it twice and wrap the tile onto two lines.
+                        value: Fmt.grouped(
+                          ((data['empty_km_saved'] as num?) ?? 0).round(),
                         ),
                         tone: AppTheme.accent,
                       ),
@@ -78,7 +82,7 @@ class LogisticianDashboard extends ConsumerWidget {
               actionLabel: null,
             ),
             loads.when(
-              loading: () => const SkeletonList(count: 2, height: 96),
+              loading: () => const SkeletonList(count: 2, height: 96, nested: true),
               error: (error, _) => SizedBox(
                 height: 180,
                 child: ErrorView(error: error, onRetry: () => ref.invalidate(loadsProvider)),
@@ -101,7 +105,7 @@ class LogisticianDashboard extends ConsumerWidget {
 
             _SectionHeader(title: l.logisticianAvailableTrucks),
             listings.when(
-              loading: () => const SkeletonList(count: 2, height: 96),
+              loading: () => const SkeletonList(count: 2, height: 96, nested: true),
               error: (error, _) => SizedBox(
                 height: 180,
                 child: ErrorView(

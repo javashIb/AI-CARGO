@@ -104,7 +104,7 @@ class DriverDashboard extends ConsumerWidget {
             ),
 
             loads.when(
-              loading: () => const SkeletonList(count: 3),
+              loading: () => const SkeletonList(count: 3, nested: true),
               error: (error, _) => SizedBox(
                 height: 220,
                 child: ErrorView(
