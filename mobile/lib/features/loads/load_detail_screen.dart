@@ -153,7 +153,17 @@ class _Body extends ConsumerWidget {
               // The shipper who posted this load sees the offers on it. The
               // server enforces the same rule; this only avoids a request that
               // would be refused.
-              if (auth.user?.id == load.shipperId) _ReceivedBids(load: load),
+              if (auth.user?.id == load.shipperId) ...[
+                if (load.status == 'OPEN') ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => context.push('/loads/${load.id}/matches'),
+                    icon: const Icon(Icons.auto_awesome, size: 18),
+                    label: Text(l.matchFind),
+                  ),
+                ],
+                _ReceivedBids(load: load),
+              ],
             ],
           ),
         ),

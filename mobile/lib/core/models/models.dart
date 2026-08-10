@@ -573,3 +573,114 @@ class AppNotification {
         readAt: _toDate(json['read_at']),
       );
 }
+
+
+/// One ranked (load, vehicle) pair from the matching engine.
+///
+/// The score is never shown on its own: `explanation` carries the reason keys
+/// the engine emitted, and those are what the shipper actually reads. A bare
+/// "79% match" is indistinguishable from a made-up number.
+class LoadMatch {
+  const LoadMatch({
+    required this.rank,
+    required this.vehicleId,
+    required this.carrierName,
+    required this.carrierRating,
+    required this.completedTrips,
+    required this.plateNumber,
+    required this.vType,
+    required this.totalScore,
+    required this.deadheadKm,
+    required this.totalKm,
+    required this.isBackhaul,
+    required this.emptyKmSaved,
+    required this.suggestedPriceUzs,
+    required this.explanation,
+    required this.breakdown,
+    this.makeModel,
+    this.vehicleLocation,
+    this.etaPickup,
+  });
+
+  final int rank;
+  final String vehicleId;
+  final String carrierName;
+  final double carrierRating;
+  final int completedTrips;
+  final String plateNumber;
+  final String vType;
+  final double totalScore;
+  final double deadheadKm;
+  final double totalKm;
+  final bool isBackhaul;
+  final double emptyKmSaved;
+  final int suggestedPriceUzs;
+  final List<String> explanation;
+
+  /// component -> contribution, already weighted. Ordered by the engine.
+  final Map<String, double> breakdown;
+  final String? makeModel;
+  final GeoPoint? vehicleLocation;
+  final DateTime? etaPickup;
+
+  factory LoadMatch.fromJson(Map<String, dynamic> json) {
+    final raw = json['score_breakdown'];
+    final breakdown = <String, double>{};
+    if (raw is Map) {
+      for (final entry in raw.entries) {
+        final value = entry.value;
+        if (value is Map && value['contribution'] != null) {
+          breakdown[entry.key.toString()] = _toDouble(value['contribution']);
+        }
+      }
+    }
+
+    return LoadMatch(
+      rank: _toInt(json['rank']),
+      vehicleId: json['vehicle_id']?.toString() ?? '',
+      carrierName: json['carrier_name']?.toString() ?? '',
+      carrierRating: _toDouble(json['carrier_rating']),
+      completedTrips: _toInt(json['carrier_completed_trips']),
+      plateNumber: json['plate_number']?.toString() ?? '',
+      vType: json['v_type']?.toString() ?? 'OTHER',
+      totalScore: _toDouble(json['total_score']),
+      deadheadKm: _toDouble(json['deadhead_km']),
+      totalKm: _toDouble(json['total_km']),
+      isBackhaul: json['is_backhaul'] == true,
+      emptyKmSaved: _toDouble(json['empty_km_saved']),
+      suggestedPriceUzs: _toInt(json['suggested_price_uzs']),
+      explanation:
+          (json['explanation'] as List?)?.map((e) => e.toString()).toList() ??
+              const [],
+      breakdown: breakdown,
+      makeModel: json['make_model']?.toString(),
+      vehicleLocation: GeoPoint.tryParse(json['vehicle_location']),
+      etaPickup: _toDate(json['eta_pickup']),
+    );
+  }
+}
+
+/// What the engine did, for the line under the results.
+class MatchRun {
+  const MatchRun({
+    required this.matches,
+    required this.candidatesEvaluated,
+    required this.elapsedMs,
+  });
+
+  final List<LoadMatch> matches;
+  final int candidatesEvaluated;
+  final double elapsedMs;
+
+  factory MatchRun.fromJson(Map<String, dynamic> json) {
+    final stats = json['stats'];
+    return MatchRun(
+      matches: ((json['matches'] as List?) ?? [])
+          .map((e) => LoadMatch.fromJson((e as Map).cast<String, dynamic>()))
+          .toList(),
+      candidatesEvaluated:
+          stats is Map ? _toInt(stats['candidates_evaluated']) : 0,
+      elapsedMs: stats is Map ? _toDouble(stats['elapsed_ms']) : 0,
+    );
+  }
+}

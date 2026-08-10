@@ -238,6 +238,14 @@ final listingQueryProvider =
 /// Two calls rather than one denormalised payload: the listing carries the
 /// offer (route, window, free space, rate) and the vehicle carries the specs,
 /// and both endpoints already exist and are public.
+/// Ranked matches for a load. Running the engine is the point of opening the
+/// screen, so this fires on first watch rather than behind a second tap.
+final loadMatchesProvider =
+    FutureProvider.autoDispose.family<MatchRun, String>((ref, loadId) async {
+  ref.watch(authProvider);
+  return ref.watch(loadsRepositoryProvider).findMatches(loadId);
+});
+
 final listingDetailProvider = FutureProvider.autoDispose
     .family<({VehicleListing listing, Vehicle vehicle}), String>((ref, id) async {
   final auth = ref.watch(authProvider);

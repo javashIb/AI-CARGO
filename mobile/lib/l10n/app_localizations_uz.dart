@@ -147,6 +147,96 @@ class LUz extends L {
   String get validationYear => 'Yil 1950 va 2100 orasida bo\'lishi kerak';
 
   @override
+  String get matchTitle => 'AI mos transportlar';
+
+  @override
+  String get matchFind => 'AI orqali mos transport topish';
+
+  @override
+  String get matchEmpty => 'Mos transport topilmadi';
+
+  @override
+  String matchStats(int count, int ms) {
+    return '$count ta transport $ms ms ichida ko\'rib chiqildi';
+  }
+
+  @override
+  String get matchScore => 'Moslik';
+
+  @override
+  String get matchDeadhead => 'Bo\'sh yo\'l';
+
+  @override
+  String get matchTotalKm => 'Jami masofa';
+
+  @override
+  String get matchSuggested => 'Tavsiya etilgan narx';
+
+  @override
+  String get matchBreakdown => 'Baho tarkibi';
+
+  @override
+  String get matchBackhaul => 'Qaytish reysi';
+
+  @override
+  String reasonBackhaulEliminates(String km) {
+    return '$km km bo\'sh yo\'lni yo\'q qiladi';
+  }
+
+  @override
+  String get reasonReturningEmpty => 'Allaqachon bo\'sh qaytmoqda';
+
+  @override
+  String reasonNearby(String km) {
+    return 'Olish nuqtasidan $km km';
+  }
+
+  @override
+  String get reasonWithinBudget => 'Byudjet ichida';
+
+  @override
+  String reasonUnderBudget(String pct) {
+    return 'Byudjetdan $pct% arzon';
+  }
+
+  @override
+  String get reasonTopRated => 'Yuqori reytingli tashuvchi';
+
+  @override
+  String reasonUtilization(String pct) {
+    return '$pct% to\'ldiriladi';
+  }
+
+  @override
+  String get reasonExperienced => 'Bu yuk turida tajribali';
+
+  @override
+  String reasonArrivesEarly(String h) {
+    return '$h soat oldin yetib boradi';
+  }
+
+  @override
+  String get reasonMeetsAll => 'Barcha talablarga javob beradi';
+
+  @override
+  String get scoreProximity => 'Yaqinlik';
+
+  @override
+  String get scoreBackhaul => 'Qaytish reysi';
+
+  @override
+  String get scorePriceFit => 'Narx mosligi';
+
+  @override
+  String get scoreReliability => 'Ishonchlilik';
+
+  @override
+  String get scoreCapacityFit => 'Sig\'im mosligi';
+
+  @override
+  String get scoreCargoAffinity => 'Yuk tajribasi';
+
+  @override
   String get emptyGeneric => 'Hozircha ma\'lumot yo\'q';
 
   @override

@@ -141,6 +141,59 @@ class Labels {
     };
   }
 
+  /// The engine's reason keys, rendered as the chips a shipper reads.
+  ///
+  /// The keys carry their own numbers (`NEARBY_59KM`), so they are parsed
+  /// rather than enumerated. Mirrors `frontend/lib/i18n.ts` — the two surfaces
+  /// must explain a match the same way.
+  static String explanation(BuildContext context, String key) {
+    final l = L.of(context);
+
+    String? capture(String pattern) =>
+        RegExp(pattern).firstMatch(key)?.group(1);
+
+    final backhaulKm = capture(r'^BACKHAUL_ELIMINATES_(\d+)KM$');
+    if (backhaulKm != null) return l.reasonBackhaulEliminates(backhaulKm);
+
+    final nearbyKm = capture(r'^NEARBY_(\d+)KM$');
+    if (nearbyKm != null) return l.reasonNearby(nearbyKm);
+
+    final underBudget = capture(r'^UNDER_BUDGET_BY_(\d+)$');
+    if (underBudget != null) return l.reasonUnderBudget(underBudget);
+
+    final utilisation = capture(r'^(\d+)_PERCENT_UTILIZATION$');
+    if (utilisation != null) return l.reasonUtilization(utilisation);
+
+    final earlyHours = capture(r'^ARRIVES_(\d+)H_EARLY$');
+    if (earlyHours != null) return l.reasonArrivesEarly(earlyHours);
+
+    if (key.startsWith('EXPERIENCED_WITH_')) return l.reasonExperienced;
+
+    return switch (key) {
+      'ALREADY_RETURNING_EMPTY' => l.reasonReturningEmpty,
+      'WITHIN_BUDGET' => l.reasonWithinBudget,
+      'TOP_RATED_CARRIER' => l.reasonTopRated,
+      'MEETS_ALL_REQUIREMENTS' => l.reasonMeetsAll,
+      // An unknown key is still better read than hidden: the engine may emit
+      // one this build has not been taught yet.
+      _ => key.replaceAll('_', ' ').toLowerCase(),
+    };
+  }
+
+  /// The weighted components of a score, in the engine's own vocabulary.
+  static String scoreComponent(BuildContext context, String key) {
+    final l = L.of(context);
+    return switch (key) {
+      'proximity' => l.scoreProximity,
+      'backhaul' => l.scoreBackhaul,
+      'price_fit' => l.scorePriceFit,
+      'reliability' => l.scoreReliability,
+      'capacity_fit' => l.scoreCapacityFit,
+      'cargo_affinity' => l.scoreCargoAffinity,
+      _ => key.replaceAll('_', ' '),
+    };
+  }
+
   static String tripStatus(BuildContext context, String? wire) {
     final l = L.of(context);
     return switch (wire) {

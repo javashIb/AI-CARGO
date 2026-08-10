@@ -221,6 +221,18 @@ class LoadsRepository {
   /// Accept an offer. The server does this atomically — trip created, load
   /// MATCHED, vehicle EN_ROUTE, sibling bids rejected — so there is no partial
   /// state for the app to reconcile.
+  /// Run the matching engine for a load and return the ranked result.
+  ///
+  /// POST rather than GET: this executes the engine and persists the ranking,
+  /// which is what makes the numbers on screen reproducible afterwards.
+  Future<MatchRun> findMatches(String loadId, {int topN = 10}) async {
+    final json = await _api.post<Map<String, dynamic>>(
+      '/loads/$loadId/match',
+      query: {'top_n': topN},
+    );
+    return MatchRun.fromJson(json);
+  }
+
   Future<void> acceptBid(String bidId) =>
       _api.post<dynamic>('/bids/$bidId/accept');
 

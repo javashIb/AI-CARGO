@@ -143,6 +143,96 @@ class LRu extends L {
   String get validationYear => 'Год должен быть между 1950 и 2100';
 
   @override
+  String get matchTitle => 'AI-подбор транспорта';
+
+  @override
+  String get matchFind => 'Подобрать транспорт через AI';
+
+  @override
+  String get matchEmpty => 'Подходящий транспорт не найден';
+
+  @override
+  String matchStats(int count, int ms) {
+    return 'Рассмотрено $count машин за $ms мс';
+  }
+
+  @override
+  String get matchScore => 'Соответствие';
+
+  @override
+  String get matchDeadhead => 'Порожний пробег';
+
+  @override
+  String get matchTotalKm => 'Общее расстояние';
+
+  @override
+  String get matchSuggested => 'Рекомендуемая цена';
+
+  @override
+  String get matchBreakdown => 'Из чего складывается оценка';
+
+  @override
+  String get matchBackhaul => 'Обратный рейс';
+
+  @override
+  String reasonBackhaulEliminates(String km) {
+    return 'Убирает $km км порожнего пробега';
+  }
+
+  @override
+  String get reasonReturningEmpty => 'Уже возвращается пустым';
+
+  @override
+  String reasonNearby(String km) {
+    return '$km км от точки загрузки';
+  }
+
+  @override
+  String get reasonWithinBudget => 'В рамках бюджета';
+
+  @override
+  String reasonUnderBudget(String pct) {
+    return 'На $pct% дешевле бюджета';
+  }
+
+  @override
+  String get reasonTopRated => 'Перевозчик с высоким рейтингом';
+
+  @override
+  String reasonUtilization(String pct) {
+    return 'Загрузка $pct%';
+  }
+
+  @override
+  String get reasonExperienced => 'Опыт с таким грузом';
+
+  @override
+  String reasonArrivesEarly(String h) {
+    return 'Прибудет на $h ч раньше';
+  }
+
+  @override
+  String get reasonMeetsAll => 'Соответствует всем требованиям';
+
+  @override
+  String get scoreProximity => 'Близость';
+
+  @override
+  String get scoreBackhaul => 'Обратный рейс';
+
+  @override
+  String get scorePriceFit => 'Цена';
+
+  @override
+  String get scoreReliability => 'Надёжность';
+
+  @override
+  String get scoreCapacityFit => 'Загрузка';
+
+  @override
+  String get scoreCargoAffinity => 'Опыт с грузом';
+
+  @override
   String get emptyGeneric => 'Пока нет данных';
 
   @override

@@ -357,6 +357,162 @@ abstract class L {
   /// **'Yil 1950 va 2100 orasida bo\'lishi kerak'**
   String get validationYear;
 
+  /// No description provided for @matchTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'AI mos transportlar'**
+  String get matchTitle;
+
+  /// No description provided for @matchFind.
+  ///
+  /// In uz, this message translates to:
+  /// **'AI orqali mos transport topish'**
+  String get matchFind;
+
+  /// No description provided for @matchEmpty.
+  ///
+  /// In uz, this message translates to:
+  /// **'Mos transport topilmadi'**
+  String get matchEmpty;
+
+  /// No description provided for @matchStats.
+  ///
+  /// In uz, this message translates to:
+  /// **'{count} ta transport {ms} ms ichida ko\'rib chiqildi'**
+  String matchStats(int count, int ms);
+
+  /// No description provided for @matchScore.
+  ///
+  /// In uz, this message translates to:
+  /// **'Moslik'**
+  String get matchScore;
+
+  /// No description provided for @matchDeadhead.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bo\'sh yo\'l'**
+  String get matchDeadhead;
+
+  /// No description provided for @matchTotalKm.
+  ///
+  /// In uz, this message translates to:
+  /// **'Jami masofa'**
+  String get matchTotalKm;
+
+  /// No description provided for @matchSuggested.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tavsiya etilgan narx'**
+  String get matchSuggested;
+
+  /// No description provided for @matchBreakdown.
+  ///
+  /// In uz, this message translates to:
+  /// **'Baho tarkibi'**
+  String get matchBreakdown;
+
+  /// No description provided for @matchBackhaul.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qaytish reysi'**
+  String get matchBackhaul;
+
+  /// No description provided for @reasonBackhaulEliminates.
+  ///
+  /// In uz, this message translates to:
+  /// **'{km} km bo\'sh yo\'lni yo\'q qiladi'**
+  String reasonBackhaulEliminates(String km);
+
+  /// No description provided for @reasonReturningEmpty.
+  ///
+  /// In uz, this message translates to:
+  /// **'Allaqachon bo\'sh qaytmoqda'**
+  String get reasonReturningEmpty;
+
+  /// No description provided for @reasonNearby.
+  ///
+  /// In uz, this message translates to:
+  /// **'Olish nuqtasidan {km} km'**
+  String reasonNearby(String km);
+
+  /// No description provided for @reasonWithinBudget.
+  ///
+  /// In uz, this message translates to:
+  /// **'Byudjet ichida'**
+  String get reasonWithinBudget;
+
+  /// No description provided for @reasonUnderBudget.
+  ///
+  /// In uz, this message translates to:
+  /// **'Byudjetdan {pct}% arzon'**
+  String reasonUnderBudget(String pct);
+
+  /// No description provided for @reasonTopRated.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yuqori reytingli tashuvchi'**
+  String get reasonTopRated;
+
+  /// No description provided for @reasonUtilization.
+  ///
+  /// In uz, this message translates to:
+  /// **'{pct}% to\'ldiriladi'**
+  String reasonUtilization(String pct);
+
+  /// No description provided for @reasonExperienced.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu yuk turida tajribali'**
+  String get reasonExperienced;
+
+  /// No description provided for @reasonArrivesEarly.
+  ///
+  /// In uz, this message translates to:
+  /// **'{h} soat oldin yetib boradi'**
+  String reasonArrivesEarly(String h);
+
+  /// No description provided for @reasonMeetsAll.
+  ///
+  /// In uz, this message translates to:
+  /// **'Barcha talablarga javob beradi'**
+  String get reasonMeetsAll;
+
+  /// No description provided for @scoreProximity.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yaqinlik'**
+  String get scoreProximity;
+
+  /// No description provided for @scoreBackhaul.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qaytish reysi'**
+  String get scoreBackhaul;
+
+  /// No description provided for @scorePriceFit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Narx mosligi'**
+  String get scorePriceFit;
+
+  /// No description provided for @scoreReliability.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ishonchlilik'**
+  String get scoreReliability;
+
+  /// No description provided for @scoreCapacityFit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sig\'im mosligi'**
+  String get scoreCapacityFit;
+
+  /// No description provided for @scoreCargoAffinity.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yuk tajribasi'**
+  String get scoreCargoAffinity;
+
   /// No description provided for @emptyGeneric.
   ///
   /// In uz, this message translates to:

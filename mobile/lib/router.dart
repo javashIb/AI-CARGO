@@ -11,6 +11,7 @@ import 'features/listings/listing_form_screen.dart';
 import 'features/listings/listings_screen.dart';
 import 'features/loads/load_detail_screen.dart';
 import 'features/loads/load_form_screen.dart';
+import 'features/matches/matches_screen.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/shell/home_shell.dart';
@@ -86,6 +87,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/loads/new',
         builder: (_, __) => const LoadFormScreen(),
+      ),
+      GoRoute(
+        path: '/loads/:id/matches',
+        builder: (_, state) =>
+            MatchesScreen(loadId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/loads/:id',

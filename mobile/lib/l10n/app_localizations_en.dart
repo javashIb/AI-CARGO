@@ -141,6 +141,96 @@ class LEn extends L {
   String get validationYear => 'Year must be between 1950 and 2100';
 
   @override
+  String get matchTitle => 'AI matches';
+
+  @override
+  String get matchFind => 'Find AI matches';
+
+  @override
+  String get matchEmpty => 'No suitable truck found';
+
+  @override
+  String matchStats(int count, int ms) {
+    return '$count trucks evaluated in $ms ms';
+  }
+
+  @override
+  String get matchScore => 'Match';
+
+  @override
+  String get matchDeadhead => 'Empty km';
+
+  @override
+  String get matchTotalKm => 'Total distance';
+
+  @override
+  String get matchSuggested => 'Suggested price';
+
+  @override
+  String get matchBreakdown => 'How the score is made up';
+
+  @override
+  String get matchBackhaul => 'Backhaul';
+
+  @override
+  String reasonBackhaulEliminates(String km) {
+    return 'Eliminates $km empty km';
+  }
+
+  @override
+  String get reasonReturningEmpty => 'Already returning empty';
+
+  @override
+  String reasonNearby(String km) {
+    return '$km km from pickup';
+  }
+
+  @override
+  String get reasonWithinBudget => 'Within budget';
+
+  @override
+  String reasonUnderBudget(String pct) {
+    return '$pct% under budget';
+  }
+
+  @override
+  String get reasonTopRated => 'Top-rated carrier';
+
+  @override
+  String reasonUtilization(String pct) {
+    return '$pct% truck utilisation';
+  }
+
+  @override
+  String get reasonExperienced => 'Experienced with this cargo';
+
+  @override
+  String reasonArrivesEarly(String h) {
+    return 'Arrives ${h}h early';
+  }
+
+  @override
+  String get reasonMeetsAll => 'Meets every requirement';
+
+  @override
+  String get scoreProximity => 'Proximity';
+
+  @override
+  String get scoreBackhaul => 'Backhaul';
+
+  @override
+  String get scorePriceFit => 'Price fit';
+
+  @override
+  String get scoreReliability => 'Reliability';
+
+  @override
+  String get scoreCapacityFit => 'Capacity fit';
+
+  @override
+  String get scoreCargoAffinity => 'Cargo experience';
+
+  @override
   String get emptyGeneric => 'Nothing here yet';
 
   @override
