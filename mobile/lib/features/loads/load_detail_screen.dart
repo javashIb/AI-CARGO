@@ -51,6 +51,7 @@ class _Body extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final auth = ref.watch(authProvider);
+    final lc = Localizations.localeOf(context).languageCode;
     final isDriver = auth.user?.hasRole('CARRIER') ?? false;
 
     return ListView(
@@ -83,7 +84,7 @@ class _Body extends ConsumerWidget {
                   ),
                   Text(load.dropoffCity, style: const TextStyle(fontSize: 15)),
                   const Spacer(),
-                  Text(Fmt.km(load.routeKm),
+                  Text(Fmt.km(load.routeKm, locale: lc),
                       style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
                 ],
               ),
@@ -101,7 +102,7 @@ class _Body extends ConsumerWidget {
                     Text(l.loadBudget,
                         style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
                     Text(
-                      '${Fmt.uzsShort(load.budgetMinUzs)} – ${Fmt.uzs(load.budgetMaxUzs)}',
+                      '${Fmt.uzsShort(load.budgetMinUzs, locale: lc)} – ${Fmt.uzs(load.budgetMaxUzs, locale: lc)}',
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -113,7 +114,7 @@ class _Body extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 20),
-              _Row(label: l.loadWeight, value: Fmt.kg(load.weightKg)),
+              _Row(label: l.loadWeight, value: Fmt.kg(load.weightKg, locale: lc)),
               _Row(label: l.loadVolume, value: Fmt.m3(load.volumeM3)),
               _Row(
                   label: l.loadCargoType,

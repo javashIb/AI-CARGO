@@ -24,6 +24,7 @@ class LoadCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lc = Localizations.localeOf(context).languageCode;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
@@ -92,8 +93,8 @@ class LoadCard extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      _Chip(text: Fmt.kg(load.weightKg)),
-                      _Chip(text: Fmt.km(load.routeKm)),
+                      _Chip(text: Fmt.kg(load.weightKg, locale: lc)),
+                      _Chip(text: Fmt.km(load.routeKm, locale: lc)),
                       _Chip(text: Labels.cargoType(context, load.cargoType)),
                     ],
                   ),
@@ -103,7 +104,7 @@ class LoadCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      Fmt.uzsShort(load.budgetMaxUzs),
+                      Fmt.uzsShort(load.budgetMaxUzs, locale: lc),
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,

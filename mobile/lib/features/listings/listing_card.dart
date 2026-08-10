@@ -17,6 +17,7 @@ class ListingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final lc = Localizations.localeOf(context).languageCode;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -85,7 +86,7 @@ class ListingCard extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    _Chip(text: Fmt.kg(listing.freeCapacityKg)),
+                    _Chip(text: Fmt.kg(listing.freeCapacityKg, locale: lc)),
                     _Chip(text: Fmt.m3(listing.freeVolumeM3)),
                     _Chip(text: Fmt.date(listing.availableFrom)),
                   ],
@@ -101,7 +102,7 @@ class ListingCard extends StatelessWidget {
                           // Not uzsShort: a per-km rate is a small
                           // number, and abbreviating 3 200 to "3 ming"
                           // throws away the 200.
-                          : Fmt.uzs(listing.pricePerKmUzs!),
+                          : Fmt.uzs(listing.pricePerKmUzs!, locale: lc),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,

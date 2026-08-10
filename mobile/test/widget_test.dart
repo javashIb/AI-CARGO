@@ -31,6 +31,39 @@ void main() {
     });
   });
 
+  group('Fmt localisation', () {
+    test('magnitude words follow the language', () {
+      // These were hardcoded Uzbek, so Russian users read "3.0 mln".
+      expect(Fmt.uzsShort(3000000, locale: 'uz'), contains('mln'));
+      expect(Fmt.uzsShort(3000000, locale: 'ru'), contains('млн'));
+      expect(Fmt.uzsShort(3000000, locale: 'en'), contains('M'));
+      expect(Fmt.uzsShort(45000, locale: 'ru'), contains('тыс.'));
+    });
+
+    test('distance and mass units follow the language', () {
+      expect(Fmt.km(581, locale: 'ru'), contains('км'));
+      expect(Fmt.km(581, locale: 'en'), contains('km'));
+      expect(Fmt.kg(18000, locale: 'ru'), contains('т'));
+      expect(Fmt.kg(850, locale: 'ru'), contains('кг'));
+    });
+
+    test('the currency name follows the language', () {
+      expect(Fmt.uzs(12400000, locale: 'ru'), contains('сум'));
+      expect(Fmt.uzs(12400000, locale: 'uz'), contains("so'm"));
+    });
+
+    test('an unknown locale falls back to Uzbek rather than throwing', () {
+      expect(Fmt.km(100, locale: 'de'), contains('km'));
+    });
+
+    test('exact sums are never abbreviated', () {
+      // uzs is what every screen where a price is compared or agreed uses.
+      // 3 200 must not become "3 ming" — that silently drops 200.
+      expect(Fmt.uzs(3200, locale: 'uz'), startsWith('3'));
+      expect(Fmt.uzs(3200, locale: 'uz'), contains('200'));
+    });
+  });
+
   group('AppUser', () {
     test('carrier wins over shipper when an account holds both', () {
       // The driver view is the more specialised one: a dispatcher who also

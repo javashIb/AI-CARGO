@@ -25,33 +25,60 @@ class Fmt {
   static String _spaced(String value) =>
       value.replaceAll(RegExp('[,\u00A0\u202F ]'), groupSeparator);
 
-  /// `12 400 000 so'm`
-  static String uzs(num amount) => '${_spaced(_grouped.format(amount))} so\'m';
+  /// Units and magnitude words, per language.
+  ///
+  /// These were hardcoded Uzbek, so a Russian user saw "3.0 mln" instead of
+  /// "3.0 млн" and a distance in "km" rather than "км" — on every cargo and
+  /// truck card, in an app whose whole premise is three languages.
+  static const _units = {
+    'uz': (bn: 'mlrd', mn: 'mln', th: 'ming', som: "so'm", km: 'km', t: 't', kg: 'kg'),
+    'ru': (bn: 'млрд', mn: 'млн', th: 'тыс.', som: 'сум', km: 'км', t: 'т', kg: 'кг'),
+    'en': (bn: 'B', mn: 'M', th: 'K', som: "so'm", km: 'km', t: 't', kg: 'kg'),
+  };
+
+  static ({String bn, String mn, String th, String som, String km, String t, String kg})
+      _u(String locale) => _units[locale] ?? _units['uz']!;
+
+  /// `12 400 000 so'm` — the exact figure, never abbreviated.
+  static String uzs(num amount, {String locale = 'uz'}) =>
+      '${_spaced(_grouped.format(amount))} ${_u(locale).som}';
 
   /// A sum in the currency it was entered in, converted for display.
-  static String money(num amountUzs, {String currency = 'UZS', double rate = 1}) {
-    if (currency == 'UZS' || rate <= 1) return uzs(amountUzs);
+  static String money(num amountUzs,
+      {String currency = 'UZS', double rate = 1, String locale = 'uz'}) {
+    if (currency == 'UZS' || rate <= 1) return uzs(amountUzs, locale: locale);
     final converted = amountUzs / rate;
     return '\$${_spaced(_decimal.format(converted))}';
   }
 
-  /// Compact form for dashboard tiles, where a full sum would wrap.
-  static String uzsShort(num amount) {
-    if (amount >= 1000000000) return '${(amount / 1000000000).toStringAsFixed(1)} mlrd';
-    if (amount >= 1000000) return '${(amount / 1000000).toStringAsFixed(1)} mln';
-    if (amount >= 1000) return '${(amount / 1000).toStringAsFixed(0)} ming';
-    return _grouped.format(amount);
+  /// Compact form, for cards and tiles where a full sum would wrap.
+  ///
+  /// Only used where the exact figure is not what the user acts on. Every place
+  /// a price is compared or agreed — detail rows, the bid field, the budget
+  /// box — uses [uzs], so no amount a user relies on is silently rounded.
+  static String uzsShort(num amount, {String locale = 'uz'}) {
+    final u = _u(locale);
+    if (amount >= 1000000000) {
+      return '${(amount / 1000000000).toStringAsFixed(1)} ${u.bn}';
+    }
+    if (amount >= 1000000) return '${(amount / 1000000).toStringAsFixed(1)} ${u.mn}';
+    if (amount >= 1000) return '${(amount / 1000).toStringAsFixed(0)} ${u.th}';
+    return _spaced(_grouped.format(amount));
   }
 
   /// A grouped integer with no unit, for tiles that label the unit
   /// separately.
   static String grouped(num value) => _spaced(_grouped.format(value));
 
-  static String km(num value) => '${_spaced(_grouped.format(value.round()))} km';
+  static String km(num value, {String locale = 'uz'}) =>
+      '${_spaced(_grouped.format(value.round()))} ${_u(locale).km}';
 
-  static String kg(num value) {
-    if (value >= 1000) return '${(value / 1000).toStringAsFixed(value % 1000 == 0 ? 0 : 1)} t';
-    return '${_grouped.format(value)} kg';
+  static String kg(num value, {String locale = 'uz'}) {
+    final u = _u(locale);
+    if (value >= 1000) {
+      return '${(value / 1000).toStringAsFixed(value % 1000 == 0 ? 0 : 1)} ${u.t}';
+    }
+    return '${_spaced(_grouped.format(value))} ${u.kg}';
   }
 
   static String m3(num value) => '${_decimal.format(value)} m³';

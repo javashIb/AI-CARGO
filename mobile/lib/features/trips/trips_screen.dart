@@ -23,6 +23,7 @@ class TripsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final trips = ref.watch(tripsProvider(scope));
+    final lc = Localizations.localeOf(context).languageCode;
 
     return Scaffold(
       appBar: AppBar(title: Text(scope == 'carrier' ? l.tripsTitle : l.navTrips)),
@@ -80,12 +81,12 @@ class TripsScreen extends ConsumerWidget {
                             const SizedBox(height: 10),
                             Row(
                               children: [
-                                Text(Fmt.km(trip.plannedKm),
+                                Text(Fmt.km(trip.plannedKm, locale: lc),
                                     style: const TextStyle(
                                         color: AppTheme.muted, fontSize: 12)),
                                 const Spacer(),
                                 Text(
-                                  Fmt.uzs(trip.agreedPriceUzs),
+                                  Fmt.uzs(trip.agreedPriceUzs, locale: lc),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     color: AppTheme.accent,

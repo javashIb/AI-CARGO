@@ -73,6 +73,7 @@ class _BodyState extends ConsumerState<_Body> {
     final l = L.of(context);
     final data = widget.data;
     final auth = ref.watch(authProvider);
+    final lc = Localizations.localeOf(context).languageCode;
     final status = data['status']?.toString() ?? 'ASSIGNED';
 
     final pickup = GeoPoint.tryParse(data['pickup']);
@@ -128,13 +129,13 @@ class _BodyState extends ConsumerState<_Body> {
               const SizedBox(height: 16),
               _Row(
                 label: l.loadBudget,
-                value: Fmt.uzs((data['agreed_price_uzs'] as num?) ?? 0),
+                value: Fmt.uzs((data['agreed_price_uzs'] as num?) ?? 0, locale: lc),
               ),
               _Row(
                 label: l.loadDistance(
                   ((data['planned_km'] as num?) ?? 0).round().toString(),
                 ),
-                value: Fmt.km((data['planned_km'] as num?) ?? 0),
+                value: Fmt.km((data['planned_km'] as num?) ?? 0, locale: lc),
               ),
               if (data['plate_number'] != null)
                 _Row(label: l.vehiclePlate, value: '${data['plate_number']}'),

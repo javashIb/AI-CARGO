@@ -17,6 +17,7 @@ class VehiclesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final vehicles = ref.watch(myVehiclesProvider);
+    final lc = Localizations.localeOf(context).languageCode;
 
     return Scaffold(
       appBar: AppBar(title: Text(l.profileMyVehicles)),
@@ -85,7 +86,7 @@ class VehiclesScreen extends ConsumerWidget {
                             const SizedBox(height: 10),
                             Row(
                               children: [
-                                Text(Fmt.kg(vehicle.capacityKg),
+                                Text(Fmt.kg(vehicle.capacityKg, locale: lc),
                                     style: const TextStyle(fontSize: 12)),
                                 const SizedBox(width: 12),
                                 Text(Fmt.m3(vehicle.volumeM3),
