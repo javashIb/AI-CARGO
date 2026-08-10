@@ -4,18 +4,20 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 
 from app.api.deps import DbSession, OptionalUser, require_roles
 from app.api.examples import in_hours
 from app.errors import NotFoundError
 from app.matching.geo import road_km
-from app.models.enums import CargoType, UserRole, VehicleType
+from app.models.enums import CargoType, CurrencyCode, UserRole, VehicleType
 from app.schemas.common import GeoPoint
+from app.services.fx import to_uzs
 
 router = APIRouter()
 
@@ -74,8 +76,25 @@ class LoadCreateIn(BaseModel):
     pickup_until: datetime
     deliver_by: datetime
 
-    budget_min_uzs: int = Field(gt=0)
-    budget_max_uzs: int = Field(gt=0)
+    #: Canonical sum. Kept for the web app, which posts so'm directly.
+    budget_min_uzs: int | None = Field(default=None, gt=0)
+    budget_max_uzs: int | None = Field(default=None, gt=0)
+
+    #: What the shipper actually typed, in `currency`. The server converts and
+    #: stores the so'm equivalent, so nothing downstream has to know the rate.
+    #: Sending the typed figure straight into budget_*_uzs would have stored
+    #: $1,000 as 1,000 so'm.
+    budget_min: float | None = Field(default=None, gt=0)
+    budget_max: float | None = Field(default=None, gt=0)
+    currency: CurrencyCode = CurrencyCode.UZS
+
+    @model_validator(mode="after")
+    def _budget_present(self) -> LoadCreateIn:
+        if self.budget_min is None and self.budget_min_uzs is None:
+            raise ValueError("budget_min or budget_min_uzs is required")
+        if self.budget_max is None and self.budget_max_uzs is None:
+            raise ValueError("budget_max or budget_max_uzs is required")
+        return self
 
 
 def _serialize_load(row: Any) -> dict[str, Any]:
@@ -140,13 +159,24 @@ async def create_load(
     session: DbSession,
     user: Annotated[Any, Depends(require_roles(UserRole.SHIPPER))],
 ) -> dict[str, Any]:
-    if payload.budget_max_uzs < payload.budget_min_uzs:
+    # Convert once, here, so every comparison downstream is in one unit.
+    if payload.budget_min is not None:
+        budget_min, fx = await to_uzs(session, payload.budget_min, payload.currency)
+    else:
+        budget_min, fx = payload.budget_min_uzs, Decimal(1)
+    if payload.budget_max is not None:
+        budget_max, fx = await to_uzs(session, payload.budget_max, payload.currency)
+    else:
+        budget_max = payload.budget_max_uzs
+
+    assert budget_min is not None and budget_max is not None
+    if budget_max < budget_min:
         from app.errors import AppError
 
         raise AppError(
             "Maksimal byudjet minimaldan kichik bo'lishi mumkin emas",
             code="BUDGET_RANGE_INVALID",
-            field="budget_max_uzs",
+            field="budget_max",
         )
 
     distance = road_km(
@@ -164,7 +194,8 @@ async def create_load(
                     pickup_location, pickup_address, pickup_city,
                     dropoff_location, dropoff_address, dropoff_city, route_km,
                     pickup_from, pickup_until, deliver_by,
-                    budget_min_uzs, budget_max_uzs, status
+                    budget_min_uzs, budget_max_uzs, status,
+                    currency, fx_rate_to_uzs
                 ) VALUES (
                     :shipper_id, :title, :description, CAST(:c_type AS cargo_type),
                     :weight_kg, :volume_m3,
@@ -173,7 +204,8 @@ async def create_load(
                     ST_GeogFromText(:pickup_wkt), :pickup_address, :pickup_city,
                     ST_GeogFromText(:dropoff_wkt), :dropoff_address, :dropoff_city,
                     :route_km, :pickup_from, :pickup_until, :deliver_by,
-                    :budget_min_uzs, :budget_max_uzs, 'OPEN'
+                    :budget_min_uzs, :budget_max_uzs, 'OPEN',
+                    CAST(:currency AS currency_code), :fx
                 ) RETURNING id
                 """
             ),
@@ -199,8 +231,10 @@ async def create_load(
                 "pickup_from": payload.pickup_from,
                 "pickup_until": payload.pickup_until,
                 "deliver_by": payload.deliver_by,
-                "budget_min_uzs": payload.budget_min_uzs,
-                "budget_max_uzs": payload.budget_max_uzs,
+                "budget_min_uzs": budget_min,
+                "budget_max_uzs": budget_max,
+                "currency": payload.currency.value,
+                "fx": fx,
             },
         )
     ).scalar_one()

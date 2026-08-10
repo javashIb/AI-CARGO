@@ -507,3 +507,94 @@ class TestProfileAndFx:
         assert body["base"] == "UZS"
         assert body["rates"]["UZS"] == 1
         assert body["rates"]["USD"] > 1000
+
+
+class TestLoadCurrency:
+    """Money entered in one currency must be stored in another, correctly.
+
+    This is the highest-consequence conversion in the product: the app sends
+    what the shipper typed, and the server is the only place that knows the
+    rate. Getting it wrong under-prices a load by four orders of magnitude,
+    which is exactly what happened before `budget_min`/`budget_max` existed —
+    the typed figure went straight into budget_min_uzs.
+    """
+
+    async def _body(self, db_session: AsyncSession, **over: object) -> dict[str, object]:
+        from datetime import timedelta
+
+        body: dict[str, object] = {
+            "title": "Currency test",
+            "c_type": "GENERAL",
+            "weight_kg": 1000,
+            "volume_m3": 10.0,
+            "pickup": {"lat": 41.2995, "lng": 69.2401},
+            "pickup_address": "A street 1",
+            "pickup_city": "Tashkent",
+            "dropoff": {"lat": 39.7747, "lng": 64.4286},
+            "dropoff_address": "B street 2",
+            "dropoff_city": "Bukhara",
+            "pickup_from": (NOW + timedelta(days=1)).isoformat(),
+            "pickup_until": (NOW + timedelta(days=2)).isoformat(),
+            "deliver_by": (NOW + timedelta(days=4)).isoformat(),
+        }
+        body.update(over)
+        return body
+
+    async def _as_shipper(self, db_session: AsyncSession, user: User) -> None:
+        await db_session.execute(
+            text("UPDATE users SET roles = roles || '{SHIPPER}'::user_role[]"
+                 " WHERE id = :u AND NOT ('SHIPPER' = ANY(roles::text[]))"),
+            {"u": user.id},
+        )
+        await db_session.refresh(user)
+
+    async def test_usd_is_converted_to_som_at_the_stored_rate(
+        self, api_client: tuple[AsyncClient, User], db_session: AsyncSession
+    ) -> None:
+        client, user = api_client
+        await self._as_shipper(db_session, user)
+
+        response = await client.post(
+            "/api/v1/loads",
+            json=await self._body(
+                db_session, budget_min=1000, budget_max=1200, currency="USD"
+            ),
+        )
+
+        assert response.status_code == 201, response.text
+        body = response.json()
+        # 1 000 × 12 650 — not 1 000, which is what the bug stored.
+        assert body["budget_min_uzs"] == 12_650_000
+        assert body["budget_max_uzs"] == 15_180_000
+
+    async def test_som_is_stored_unchanged(
+        self, api_client: tuple[AsyncClient, User], db_session: AsyncSession
+    ) -> None:
+        client, user = api_client
+        await self._as_shipper(db_session, user)
+
+        response = await client.post(
+            "/api/v1/loads",
+            json=await self._body(
+                db_session, budget_min=1_900_000, budget_max=2_400_000, currency="UZS"
+            ),
+        )
+
+        assert response.json()["budget_min_uzs"] == 1_900_000
+
+    async def test_the_legacy_som_fields_still_work(
+        self, api_client: tuple[AsyncClient, User], db_session: AsyncSession
+    ) -> None:
+        """The web app posts budget_min_uzs directly and must keep working."""
+        client, user = api_client
+        await self._as_shipper(db_session, user)
+
+        response = await client.post(
+            "/api/v1/loads",
+            json=await self._body(
+                db_session, budget_min_uzs=1_900_000, budget_max_uzs=2_400_000
+            ),
+        )
+
+        assert response.status_code == 201
+        assert response.json()["budget_min_uzs"] == 1_900_000

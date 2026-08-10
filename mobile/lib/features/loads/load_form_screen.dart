@@ -82,8 +82,11 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
         'pickup_from': _pickupFrom.toUtc().toIso8601String(),
         'pickup_until': _pickupUntil.toUtc().toIso8601String(),
         'deliver_by': _deliverBy.toUtc().toIso8601String(),
-        'budget_min_uzs': int.parse(_budgetMin.text.replaceAll(RegExp(r'\D'), '')),
-        'budget_max_uzs': int.parse(_budgetMax.text.replaceAll(RegExp(r'\D'), '')),
+        // Sent as the typed amount plus its currency, never as budget_*_uzs:
+        // the server owns the rate, and posting the raw figure into the so'm
+        // field stored \$1,000 as 1,000 so'm.
+        'budget_min': int.parse(_budgetMin.text.replaceAll(RegExp(r'\D'), '')),
+        'budget_max': int.parse(_budgetMax.text.replaceAll(RegExp(r'\D'), '')),
         'currency': _currency,
       });
       if (!mounted) return;
