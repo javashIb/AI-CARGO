@@ -98,7 +98,10 @@ class ListingCard extends StatelessWidget {
                     Text(
                       listing.currency == 'USD' && listing.pricePerKm != null
                           ? '\$${listing.pricePerKm!.toStringAsFixed(2)}'
-                          : Fmt.uzsShort(listing.pricePerKmUzs!),
+                          // Not uzsShort: a per-km rate is a small
+                          // number, and abbreviating 3 200 to "3 ming"
+                          // throws away the 200.
+                          : Fmt.uzs(listing.pricePerKmUzs!),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
