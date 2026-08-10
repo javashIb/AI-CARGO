@@ -116,7 +116,29 @@ async def create_bid(
 
 
 @router.get("/loads/{load_id}/bids", tags=["bids"], summary="Bids on a load")
-async def list_bids(load_id: uuid.UUID, session: DbSession) -> dict[str, Any]:
+async def list_bids(
+    load_id: uuid.UUID, session: DbSession, user: CurrentUser
+) -> dict[str, Any]:
+    """What carriers have offered for this load.
+
+    Restricted to the shipper who posted it. Bids are commercially sensitive —
+    a competing carrier who could read them would know exactly what to undercut,
+    and this endpoint previously took no user at all, so any guest could read
+    every offer on every load in the market.
+    """
+    owner = (
+        await session.execute(
+            text("SELECT shipper_id FROM cargo_loads WHERE id = :id"),
+            {"id": load_id},
+        )
+    ).scalar()
+    if owner is None:
+        raise NotFoundError("Load does not exist", code="LOAD_NOT_FOUND")
+    if owner != user.id and UserRole.ADMIN not in set(user.roles):
+        raise ForbiddenError(
+            "Bu yukning takliflarini ko'ra olmaysiz", code="NOT_LOAD_OWNER"
+        )
+
     rows = (
         await session.execute(
             text(
@@ -125,7 +147,10 @@ async def list_bids(load_id: uuid.UUID, session: DbSession) -> dict[str, Any]:
                        b.created_at, b.parent_bid_id,
                        u.full_name AS carrier_name, u.company_name AS carrier_company,
                        u.rating AS carrier_rating,
-                       v.plate_number, v.v_type::text AS v_type
+                       v.plate_number, v.v_type::text AS v_type,
+                       v.capacity_kg,
+                       COALESCE(NULLIF(TRIM(CONCAT_WS(' ', v.make, v.model)), ''),
+                                v.make_model) AS make_model
                 FROM bids b
                 JOIN users u ON u.id = b.carrier_id
                 JOIN vehicles v ON v.id = b.vehicle_id
@@ -151,6 +176,8 @@ async def list_bids(load_id: uuid.UUID, session: DbSession) -> dict[str, Any]:
                 "carrier_rating": float(row["carrier_rating"]),
                 "plate_number": row["plate_number"],
                 "v_type": row["v_type"],
+                "capacity_kg": row["capacity_kg"],
+                "make_model": row["make_model"],
             }
             for row in rows
         ],
