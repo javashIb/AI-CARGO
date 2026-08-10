@@ -246,6 +246,9 @@ class LEn extends L {
   String get logisticianAvailableTrucks => 'Available trucks';
 
   @override
+  String get logisticianEmptyKmSaved => 'Empty km saved';
+
+  @override
   String get verificationTitle => 'Verification';
 
   @override
@@ -492,6 +495,31 @@ class LEn extends L {
   String get loadApplied => 'Bid submitted';
 
   @override
+  String get bidsTitle => 'Received bids';
+
+  @override
+  String get bidsEmpty => 'No bids yet';
+
+  @override
+  String get bidAccept => 'Accept';
+
+  @override
+  String get bidAcceptConfirm =>
+      'Accept this bid? A trip is created and the other bids are rejected.';
+
+  @override
+  String get bidAccepted => 'Bid accepted';
+
+  @override
+  String get bidStatusPENDING => 'Pending';
+
+  @override
+  String get bidStatusACCEPTED => 'Accepted';
+
+  @override
+  String get bidStatusREJECTED => 'Rejected';
+
+  @override
   String get loadNeedsVerification => 'You must be verified before bidding';
 
   @override
@@ -644,7 +672,58 @@ class LEn extends L {
   String get tripStatusCANCELLED => 'Cancelled';
 
   @override
+  String get loadStatusDRAFT => 'Draft';
+
+  @override
+  String get loadStatusOPEN => 'Open';
+
+  @override
+  String get loadStatusMATCHED => 'Matched';
+
+  @override
+  String get loadStatusIN_TRANSIT => 'In transit';
+
+  @override
+  String get loadStatusDELIVERED => 'Delivered';
+
+  @override
+  String get loadStatusCANCELLED => 'Cancelled';
+
+  @override
+  String get loadStatusEXPIRED => 'Expired';
+
+  @override
+  String get listingStatusACTIVE => 'Active';
+
+  @override
+  String get listingStatusBOOKED => 'Booked';
+
+  @override
+  String get listingStatusEXPIRED => 'Expired';
+
+  @override
+  String get listingStatusCANCELLED => 'Cancelled';
+
+  @override
   String get tripUpdateStatus => 'Update status';
+
+  @override
+  String get tripPlannedKm => 'Distance';
+
+  @override
+  String get tripAgreedPrice => 'Agreed price';
+
+  @override
+  String get listingOffer => 'Offer';
+
+  @override
+  String get bidMessage => 'Note';
+
+  @override
+  String get vehicleTrailer => 'Trailer';
+
+  @override
+  String get profileRating => 'Rating';
 
   @override
   String get notificationsTitle => 'Notifications';

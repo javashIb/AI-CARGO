@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
@@ -10,6 +11,9 @@ import 'router.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Without this, DateFormat only knows the default locale and a month name
+  // renders as "10 August" for a Russian or Uzbek user.
+  initializeDateFormatting();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,

@@ -31,13 +31,21 @@ class Fmt {
   /// "3.0 млн" and a distance in "km" rather than "км" — on every cargo and
   /// truck card, in an app whose whole premise is three languages.
   static const _units = {
-    'uz': (bn: 'mlrd', mn: 'mln', th: 'ming', som: "so'm", km: 'km', t: 't', kg: 'kg'),
-    'ru': (bn: 'млрд', mn: 'млн', th: 'тыс.', som: 'сум', km: 'км', t: 'т', kg: 'кг'),
-    'en': (bn: 'B', mn: 'M', th: 'K', som: "so'm", km: 'km', t: 't', kg: 'kg'),
+    'uz': (bn: 'mlrd', mn: 'mln', th: 'ming', som: "so'm", km: 'km', t: 't', kg: 'kg', m3: 'm³'),
+    'ru': (bn: 'млрд', mn: 'млн', th: 'тыс.', som: 'сум', km: 'км', t: 'т', kg: 'кг', m3: 'м³'),
+    'en': (bn: 'B', mn: 'M', th: 'K', som: "so'm", km: 'km', t: 't', kg: 'kg', m3: 'm³'),
   };
 
-  static ({String bn, String mn, String th, String som, String km, String t, String kg})
-      _u(String locale) => _units[locale] ?? _units['uz']!;
+  static ({
+    String bn,
+    String mn,
+    String th,
+    String som,
+    String km,
+    String t,
+    String kg,
+    String m3,
+  }) _u(String locale) => _units[locale] ?? _units['uz']!;
 
   /// `12 400 000 so'm` — the exact figure, never abbreviated.
   static String uzs(num amount, {String locale = 'uz'}) =>
@@ -81,7 +89,8 @@ class Fmt {
     return '${_spaced(_grouped.format(value))} ${u.kg}';
   }
 
-  static String m3(num value) => '${_decimal.format(value)} m³';
+  static String m3(num value, {String locale = 'uz'}) =>
+      '${_decimal.format(value)} ${_u(locale).m3}';
 
   /// Dates are stored UTC and shown in Asia/Tashkent (UTC+5). The models
   /// already convert to local time on parse, so this only formats.
@@ -91,8 +100,10 @@ class Fmt {
   static String dateTime(DateTime? when) =>
       when == null ? '—' : DateFormat('dd.MM HH:mm').format(when);
 
-  static String fullDate(DateTime? when) =>
-      when == null ? '—' : DateFormat('dd MMMM, HH:mm').format(when);
+  /// Spelled-out month, so it needs the language: `DateFormat` defaults to
+  /// the app's default locale and would print "10 August" in every language.
+  static String fullDate(DateTime? when, {String locale = 'uz'}) =>
+      when == null ? '—' : DateFormat('dd MMMM, HH:mm', locale).format(when);
 
   /// "2 soat oldin" style relative time for the notification list, where an
   /// absolute timestamp reads as noise.

@@ -22,6 +22,7 @@ class LogisticianDashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
+    final lc = Localizations.localeOf(context).languageCode;
     final loads = ref.watch(loadsProvider);
     final listings = ref.watch(listingsProvider(false));
     final stats = ref.watch(publicStatsProvider);
@@ -61,11 +62,12 @@ class LogisticianDashboard extends ConsumerWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: StatTile(
-                        label: 'km',
-                        // The unit lives in the label, so Fmt.km would print
-                        // it twice and wrap the tile onto two lines.
-                        value: Fmt.grouped(
+                        // Was the bare string 'km' — untranslated, and it
+                        // never said what the number counted.
+                        label: l.logisticianEmptyKmSaved,
+                        value: Fmt.km(
                           ((data['empty_km_saved'] as num?) ?? 0).round(),
+                          locale: lc,
                         ),
                         tone: AppTheme.accent,
                       ),

@@ -561,6 +561,12 @@ abstract class L {
   /// **'Bo\'sh transportlar'**
   String get logisticianAvailableTrucks;
 
+  /// No description provided for @logisticianEmptyKmSaved.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tejalgan bo\'sh km'**
+  String get logisticianEmptyKmSaved;
+
   /// No description provided for @verificationTitle.
   ///
   /// In uz, this message translates to:
@@ -1035,6 +1041,54 @@ abstract class L {
   /// **'Ariza yuborildi'**
   String get loadApplied;
 
+  /// No description provided for @bidsTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kelgan takliflar'**
+  String get bidsTitle;
+
+  /// No description provided for @bidsEmpty.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hozircha taklif yo\'q'**
+  String get bidsEmpty;
+
+  /// No description provided for @bidAccept.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qabul qilish'**
+  String get bidAccept;
+
+  /// No description provided for @bidAcceptConfirm.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu taklifni qabul qilasizmi? Reys yaratiladi va boshqa takliflar rad etiladi.'**
+  String get bidAcceptConfirm;
+
+  /// No description provided for @bidAccepted.
+  ///
+  /// In uz, this message translates to:
+  /// **'Taklif qabul qilindi'**
+  String get bidAccepted;
+
+  /// No description provided for @bidStatusPENDING.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kutilmoqda'**
+  String get bidStatusPENDING;
+
+  /// No description provided for @bidStatusACCEPTED.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qabul qilingan'**
+  String get bidStatusACCEPTED;
+
+  /// No description provided for @bidStatusREJECTED.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rad etilgan'**
+  String get bidStatusREJECTED;
+
   /// No description provided for @loadNeedsVerification.
   ///
   /// In uz, this message translates to:
@@ -1335,11 +1389,113 @@ abstract class L {
   /// **'Bekor qilingan'**
   String get tripStatusCANCELLED;
 
+  /// No description provided for @loadStatusDRAFT.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qoralama'**
+  String get loadStatusDRAFT;
+
+  /// No description provided for @loadStatusOPEN.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ochiq'**
+  String get loadStatusOPEN;
+
+  /// No description provided for @loadStatusMATCHED.
+  ///
+  /// In uz, this message translates to:
+  /// **'Topilgan'**
+  String get loadStatusMATCHED;
+
+  /// No description provided for @loadStatusIN_TRANSIT.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yo\'lda'**
+  String get loadStatusIN_TRANSIT;
+
+  /// No description provided for @loadStatusDELIVERED.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yetkazilgan'**
+  String get loadStatusDELIVERED;
+
+  /// No description provided for @loadStatusCANCELLED.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bekor qilingan'**
+  String get loadStatusCANCELLED;
+
+  /// No description provided for @loadStatusEXPIRED.
+  ///
+  /// In uz, this message translates to:
+  /// **'Muddati tugagan'**
+  String get loadStatusEXPIRED;
+
+  /// No description provided for @listingStatusACTIVE.
+  ///
+  /// In uz, this message translates to:
+  /// **'Faol'**
+  String get listingStatusACTIVE;
+
+  /// No description provided for @listingStatusBOOKED.
+  ///
+  /// In uz, this message translates to:
+  /// **'Band'**
+  String get listingStatusBOOKED;
+
+  /// No description provided for @listingStatusEXPIRED.
+  ///
+  /// In uz, this message translates to:
+  /// **'Muddati tugagan'**
+  String get listingStatusEXPIRED;
+
+  /// No description provided for @listingStatusCANCELLED.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bekor qilingan'**
+  String get listingStatusCANCELLED;
+
   /// No description provided for @tripUpdateStatus.
   ///
   /// In uz, this message translates to:
   /// **'Holatni yangilash'**
   String get tripUpdateStatus;
+
+  /// No description provided for @tripPlannedKm.
+  ///
+  /// In uz, this message translates to:
+  /// **'Masofa'**
+  String get tripPlannedKm;
+
+  /// No description provided for @tripAgreedPrice.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kelishilgan narx'**
+  String get tripAgreedPrice;
+
+  /// No description provided for @listingOffer.
+  ///
+  /// In uz, this message translates to:
+  /// **'Taklif'**
+  String get listingOffer;
+
+  /// No description provided for @bidMessage.
+  ///
+  /// In uz, this message translates to:
+  /// **'Izoh'**
+  String get bidMessage;
+
+  /// No description provided for @vehicleTrailer.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tirkama'**
+  String get vehicleTrailer;
+
+  /// No description provided for @profileRating.
+  ///
+  /// In uz, this message translates to:
+  /// **'Reyting'**
+  String get profileRating;
 
   /// No description provided for @notificationsTitle.
   ///

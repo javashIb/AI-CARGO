@@ -248,6 +248,9 @@ class LRu extends L {
   String get logisticianAvailableTrucks => 'Свободный транспорт';
 
   @override
+  String get logisticianEmptyKmSaved => 'Сэкономлено порожних км';
+
+  @override
   String get verificationTitle => 'Проверка';
 
   @override
@@ -494,6 +497,31 @@ class LRu extends L {
   String get loadApplied => 'Отклик отправлен';
 
   @override
+  String get bidsTitle => 'Полученные предложения';
+
+  @override
+  String get bidsEmpty => 'Предложений пока нет';
+
+  @override
+  String get bidAccept => 'Принять';
+
+  @override
+  String get bidAcceptConfirm =>
+      'Принять это предложение? Будет создан рейс, остальные предложения отклонятся.';
+
+  @override
+  String get bidAccepted => 'Предложение принято';
+
+  @override
+  String get bidStatusPENDING => 'Ожидает';
+
+  @override
+  String get bidStatusACCEPTED => 'Принято';
+
+  @override
+  String get bidStatusREJECTED => 'Отклонено';
+
+  @override
   String get loadNeedsVerification =>
       'Чтобы откликаться, нужно пройти проверку';
 
@@ -647,7 +675,58 @@ class LRu extends L {
   String get tripStatusCANCELLED => 'Отменён';
 
   @override
+  String get loadStatusDRAFT => 'Черновик';
+
+  @override
+  String get loadStatusOPEN => 'Открыт';
+
+  @override
+  String get loadStatusMATCHED => 'Подобран';
+
+  @override
+  String get loadStatusIN_TRANSIT => 'В пути';
+
+  @override
+  String get loadStatusDELIVERED => 'Доставлен';
+
+  @override
+  String get loadStatusCANCELLED => 'Отменён';
+
+  @override
+  String get loadStatusEXPIRED => 'Истёк';
+
+  @override
+  String get listingStatusACTIVE => 'Активно';
+
+  @override
+  String get listingStatusBOOKED => 'Забронировано';
+
+  @override
+  String get listingStatusEXPIRED => 'Истекло';
+
+  @override
+  String get listingStatusCANCELLED => 'Отменено';
+
+  @override
   String get tripUpdateStatus => 'Обновить статус';
+
+  @override
+  String get tripPlannedKm => 'Расстояние';
+
+  @override
+  String get tripAgreedPrice => 'Согласованная цена';
+
+  @override
+  String get listingOffer => 'Предложение';
+
+  @override
+  String get bidMessage => 'Комментарий';
+
+  @override
+  String get vehicleTrailer => 'Прицеп';
+
+  @override
+  String get profileRating => 'Рейтинг';
 
   @override
   String get notificationsTitle => 'Уведомления';

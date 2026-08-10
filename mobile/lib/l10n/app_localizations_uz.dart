@@ -249,6 +249,9 @@ class LUz extends L {
   String get logisticianAvailableTrucks => 'Bo\'sh transportlar';
 
   @override
+  String get logisticianEmptyKmSaved => 'Tejalgan bo\'sh km';
+
+  @override
   String get verificationTitle => 'Tasdiqlash';
 
   @override
@@ -495,6 +498,31 @@ class LUz extends L {
   String get loadApplied => 'Ariza yuborildi';
 
   @override
+  String get bidsTitle => 'Kelgan takliflar';
+
+  @override
+  String get bidsEmpty => 'Hozircha taklif yo\'q';
+
+  @override
+  String get bidAccept => 'Qabul qilish';
+
+  @override
+  String get bidAcceptConfirm =>
+      'Bu taklifni qabul qilasizmi? Reys yaratiladi va boshqa takliflar rad etiladi.';
+
+  @override
+  String get bidAccepted => 'Taklif qabul qilindi';
+
+  @override
+  String get bidStatusPENDING => 'Kutilmoqda';
+
+  @override
+  String get bidStatusACCEPTED => 'Qabul qilingan';
+
+  @override
+  String get bidStatusREJECTED => 'Rad etilgan';
+
+  @override
   String get loadNeedsVerification =>
       'Ariza topshirish uchun avval tasdiqlanishingiz kerak';
 
@@ -648,7 +676,58 @@ class LUz extends L {
   String get tripStatusCANCELLED => 'Bekor qilingan';
 
   @override
+  String get loadStatusDRAFT => 'Qoralama';
+
+  @override
+  String get loadStatusOPEN => 'Ochiq';
+
+  @override
+  String get loadStatusMATCHED => 'Topilgan';
+
+  @override
+  String get loadStatusIN_TRANSIT => 'Yo\'lda';
+
+  @override
+  String get loadStatusDELIVERED => 'Yetkazilgan';
+
+  @override
+  String get loadStatusCANCELLED => 'Bekor qilingan';
+
+  @override
+  String get loadStatusEXPIRED => 'Muddati tugagan';
+
+  @override
+  String get listingStatusACTIVE => 'Faol';
+
+  @override
+  String get listingStatusBOOKED => 'Band';
+
+  @override
+  String get listingStatusEXPIRED => 'Muddati tugagan';
+
+  @override
+  String get listingStatusCANCELLED => 'Bekor qilingan';
+
+  @override
   String get tripUpdateStatus => 'Holatni yangilash';
+
+  @override
+  String get tripPlannedKm => 'Masofa';
+
+  @override
+  String get tripAgreedPrice => 'Kelishilgan narx';
+
+  @override
+  String get listingOffer => 'Taklif';
+
+  @override
+  String get bidMessage => 'Izoh';
+
+  @override
+  String get vehicleTrailer => 'Tirkama';
+
+  @override
+  String get profileRating => 'Reyting';
 
   @override
   String get notificationsTitle => 'Bildirishnomalar';

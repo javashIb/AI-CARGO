@@ -66,7 +66,7 @@ class LoadCard extends StatelessWidget {
                 ),
                 if (showStatus)
                   StatusPill(
-                    label: load.status,
+                    label: Labels.loadStatus(context, load.status),
                     tone: switch (load.status) {
                       'DELIVERED' => StatusTone.positive,
                       'IN_TRANSIT' => StatusTone.info,

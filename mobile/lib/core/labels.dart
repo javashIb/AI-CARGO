@@ -113,6 +113,34 @@ class Labels {
         VerificationStatus.draft => StatusTone.neutral,
       };
 
+  /// A cargo load's lifecycle state.
+  ///
+  /// The pills used to print the raw enum — "MATCHED", "OPEN" — untranslated in
+  /// all three languages, on the shipper's own list of loads.
+  static String loadStatus(BuildContext context, String? wire) {
+    final l = L.of(context);
+    return switch (wire) {
+      'DRAFT' => l.loadStatusDRAFT,
+      'MATCHED' => l.loadStatusMATCHED,
+      'IN_TRANSIT' => l.loadStatusIN_TRANSIT,
+      'DELIVERED' => l.loadStatusDELIVERED,
+      'CANCELLED' => l.loadStatusCANCELLED,
+      'EXPIRED' => l.loadStatusEXPIRED,
+      _ => l.loadStatusOPEN,
+    };
+  }
+
+  /// A truck offer's state, for the market card.
+  static String listingStatus(BuildContext context, String? wire) {
+    final l = L.of(context);
+    return switch (wire) {
+      'BOOKED' => l.listingStatusBOOKED,
+      'EXPIRED' => l.listingStatusEXPIRED,
+      'CANCELLED' => l.listingStatusCANCELLED,
+      _ => l.listingStatusACTIVE,
+    };
+  }
+
   static String tripStatus(BuildContext context, String? wire) {
     final l = L.of(context);
     return switch (wire) {
