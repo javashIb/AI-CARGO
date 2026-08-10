@@ -76,9 +76,13 @@ class _BodyState extends ConsumerState<_Body> {
     final lc = Localizations.localeOf(context).languageCode;
     final status = data['status']?.toString() ?? 'ASSIGNED';
 
-    final pickup = GeoPoint.tryParse(data['pickup']);
-    final dropoff = GeoPoint.tryParse(data['dropoff']);
-    final current = GeoPoint.tryParse(data['current_position']);
+    // The payload nests the load, the vehicle and both participants; these
+    // used to be read as flat keys, so the map and every row below it was
+    // silently blank on a real trip.
+    final trip = Trip.fromJson(data);
+    final pickup = trip.pickup;
+    final dropoff = trip.dropoff;
+    final current = trip.currentPosition;
 
     // The breadcrumb trail the backend records as the truck reports position.
     final trail = ((data['trail'] as List?) ?? [])
@@ -116,7 +120,7 @@ class _BodyState extends ConsumerState<_Body> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${data['pickup_city'] ?? '—'} → ${data['dropoff_city'] ?? '—'}',
+                      '${trip.pickupCity ?? '—'} → ${trip.dropoffCity ?? '—'}',
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -127,22 +131,29 @@ class _BodyState extends ConsumerState<_Body> {
                 ],
               ),
               const SizedBox(height: 16),
+              if (trip.loadTitle != null)
+                _Row(label: l.loadTitleLabel, value: trip.loadTitle!),
               _Row(
-                label: l.loadBudget,
-                value: Fmt.uzs((data['agreed_price_uzs'] as num?) ?? 0, locale: lc),
+                // Not the budget — the price the two sides settled on.
+                label: l.tripAgreedPrice,
+                value: Fmt.uzs(trip.agreedPriceUzs, locale: lc),
               ),
               _Row(
-                label: l.loadDistance(
-                  ((data['planned_km'] as num?) ?? 0).round().toString(),
+                label: l.tripPlannedKm,
+                value: Fmt.km(trip.plannedKm, locale: lc),
+              ),
+              if (trip.plateNumber != null)
+                _Row(
+                  label: l.vehiclePlate,
+                  value: trip.vType == null
+                      ? trip.plateNumber!
+                      : '${trip.plateNumber} · '
+                          '${Labels.vehicleType(context, trip.vType!)}',
                 ),
-                value: Fmt.km((data['planned_km'] as num?) ?? 0, locale: lc),
-              ),
-              if (data['plate_number'] != null)
-                _Row(label: l.vehiclePlate, value: '${data['plate_number']}'),
-              if (data['carrier_name'] != null)
-                _Row(label: l.roleDriver, value: '${data['carrier_name']}'),
-              if (data['shipper_name'] != null)
-                _Row(label: l.roleShipper, value: '${data['shipper_name']}'),
+              if (trip.carrierName != null)
+                _Row(label: l.roleDriver, value: trip.carrierName!),
+              if (trip.shipperName != null)
+                _Row(label: l.roleShipper, value: trip.shipperName!),
               const SizedBox(height: 24),
               if (isDriver && next != null)
                 FilledButton(

@@ -89,7 +89,7 @@ class VehiclesScreen extends ConsumerWidget {
                                 Text(Fmt.kg(vehicle.capacityKg, locale: lc),
                                     style: const TextStyle(fontSize: 12)),
                                 const SizedBox(width: 12),
-                                Text(Fmt.m3(vehicle.volumeM3),
+                                Text(Fmt.m3(vehicle.volumeM3, locale: lc),
                                     style: const TextStyle(fontSize: 12)),
                                 if (vehicle.productionYear != null) ...[
                                   const SizedBox(width: 12),
