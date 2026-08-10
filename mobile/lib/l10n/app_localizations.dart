@@ -777,6 +777,12 @@ abstract class L {
   /// **'Doimiy joylashuv'**
   String get vehicleHomeBase;
 
+  /// No description provided for @vehicleHomeBaseHint.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu yerdan qaytish reyslari sizga birinchi bo\'lib taklif qilinadi'**
+  String get vehicleHomeBaseHint;
+
   /// No description provided for @vehicleCostPerKm.
   ///
   /// In uz, this message translates to:

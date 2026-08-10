@@ -363,6 +363,10 @@ class LUz extends L {
   String get vehicleHomeBase => 'Doimiy joylashuv';
 
   @override
+  String get vehicleHomeBaseHint =>
+      'Bu yerdan qaytish reyslari sizga birinchi bo\'lib taklif qilinadi';
+
+  @override
   String get vehicleCostPerKm => '1 km narxi';
 
   @override

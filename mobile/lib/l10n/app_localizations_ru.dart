@@ -362,6 +362,10 @@ class LRu extends L {
   String get vehicleHomeBase => 'Базовое местоположение';
 
   @override
+  String get vehicleHomeBaseHint =>
+      'Обратные рейсы сюда будут предлагаться вам в первую очередь';
+
+  @override
   String get vehicleCostPerKm => 'Цена за 1 км';
 
   @override

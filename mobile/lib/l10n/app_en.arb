@@ -113,6 +113,7 @@
   "vehicleHasTrailer": "Has a trailer",
   "vehicleTrailerType": "Trailer type",
   "vehicleHomeBase": "Home base",
+  "vehicleHomeBaseHint": "Return trips to here are offered to you first",
   "vehicleCostPerKm": "Cost per km",
   "vehicleSaved": "Truck saved",
   "vTypeTENT": "Tent",

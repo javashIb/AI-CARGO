@@ -19,6 +19,10 @@ router = APIRouter()
 
 _FLEET_SQL = """
     SELECT v.id, v.plate_number, v.make_model, v.v_type::text AS v_type,
+           v.make, v.model, v.production_year, v.has_trailer, v.trailer_type,
+           v.photo_url,
+           v.verification_status::text AS verification_status,
+           v.rejection_reason,
            v.capacity_kg, v.volume_m3, v.status::text AS status,
            v.has_adr, v.adr_classes, v.temp_min_c, v.temp_max_c,
            v.cost_per_km_uzs, v.fuel_l_per_100km, v.location_updated_at,
@@ -43,6 +47,17 @@ def _serialize_vehicle(row: Any) -> dict[str, Any]:
     return {
         "id": str(row["id"]),
         "plate_number": row["plate_number"],
+        # Added in migration 0002. Without verification_status the app parses
+        # every truck as DRAFT and filters it out of the bid sheet, so an
+        # approved driver can never place a bid.
+        "verification_status": row["verification_status"],
+        "rejection_reason": row["rejection_reason"],
+        "make": row["make"],
+        "model": row["model"],
+        "production_year": row["production_year"],
+        "has_trailer": row["has_trailer"],
+        "trailer_type": row["trailer_type"],
+        "photo_url": row["photo_url"],
         "make_model": row["make_model"],
         "v_type": row["v_type"],
         "capacity_kg": row["capacity_kg"],

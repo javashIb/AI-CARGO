@@ -113,6 +113,7 @@
   "vehicleHasTrailer": "Есть прицеп",
   "vehicleTrailerType": "Тип прицепа",
   "vehicleHomeBase": "Базовое местоположение",
+  "vehicleHomeBaseHint": "Обратные рейсы сюда будут предлагаться вам в первую очередь",
   "vehicleCostPerKm": "Цена за 1 км",
   "vehicleSaved": "Транспорт сохранён",
   "vTypeTENT": "Тент",

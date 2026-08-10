@@ -194,10 +194,10 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              // The home base is not decoration: it is what makes backhaul
-              // detection possible, and therefore what earns the driver the
-              // return-leg jobs the platform exists to find.
-              l.vehicleHomeBase,
+              // Explains *why* the field matters — it is what makes backhaul
+              // detection possible, and so what earns the driver the return-leg
+              // jobs. Repeating the field's own label here said nothing.
+              l.vehicleHomeBaseHint,
               style: const TextStyle(color: AppTheme.muted, fontSize: 11),
             ),
             const SizedBox(height: 28),

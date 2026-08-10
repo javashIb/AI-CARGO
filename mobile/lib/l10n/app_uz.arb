@@ -144,6 +144,7 @@
   "vehicleHasTrailer": "Tirkama bor",
   "vehicleTrailerType": "Tirkama turi",
   "vehicleHomeBase": "Doimiy joylashuv",
+  "vehicleHomeBaseHint": "Bu yerdan qaytish reyslari sizga birinchi bo'lib taklif qilinadi",
   "vehicleCostPerKm": "1 km narxi",
   "vehicleSaved": "Transport saqlandi",
   "vTypeTENT": "Tent",

@@ -360,6 +360,10 @@ class LEn extends L {
   String get vehicleHomeBase => 'Home base';
 
   @override
+  String get vehicleHomeBaseHint =>
+      'Return trips to here are offered to you first';
+
+  @override
   String get vehicleCostPerKm => 'Cost per km';
 
   @override

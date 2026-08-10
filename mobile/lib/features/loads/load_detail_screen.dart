@@ -347,7 +347,9 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
           ),
           const SizedBox(height: 20),
           FilledButton(
-            onPressed: _busy ? null : _submit,
+            // Disabled until a truck is chosen: the handler returns early
+            // without one, so an enabled button would silently do nothing.
+            onPressed: (_busy || _vehicleId == null) ? null : _submit,
             child: _busy
                 ? const SizedBox(
                     height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
