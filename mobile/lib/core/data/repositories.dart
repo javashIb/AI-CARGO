@@ -210,6 +210,20 @@ class LoadsRepository {
     return CargoLoad.fromJson(json);
   }
 
+  /// Offers on a load. The server restricts this to the shipper who posted it.
+  Future<List<Bid>> bidsFor(String loadId) async {
+    final json = await _api.get<Map<String, dynamic>>('/loads/$loadId/bids');
+    return ((json['items'] as List?) ?? [])
+        .map((e) => Bid.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  /// Accept an offer. The server does this atomically — trip created, load
+  /// MATCHED, vehicle EN_ROUTE, sibling bids rejected — so there is no partial
+  /// state for the app to reconcile.
+  Future<void> acceptBid(String bidId) =>
+      _api.post<dynamic>('/bids/$bidId/accept');
+
   /// Place a bid on someone else's load. The server refuses this unless the
   /// driver is verified — the app checks too, only to fail earlier and more
   /// helpfully.
@@ -354,6 +368,24 @@ class ListingsRepository {
     return ((json['items'] as List?) ?? [])
         .map((e) => VehicleListing.fromJson((e as Map).cast<String, dynamic>()))
         .toList();
+  }
+
+  Future<VehicleListing> detail(String id, {bool authenticated = true}) async {
+    final json = await _api.get<Map<String, dynamic>>(
+      '/vehicle-listings/$id',
+      authenticated: authenticated,
+    );
+    return VehicleListing.fromJson(json);
+  }
+
+  /// The truck behind a listing. Public, like the market itself — a shipper
+  /// comparing offers needs the specs before deciding whom to call.
+  Future<Vehicle> vehicle(String vehicleId, {bool authenticated = true}) async {
+    final json = await _api.get<Map<String, dynamic>>(
+      '/vehicles/$vehicleId',
+      authenticated: authenticated,
+    );
+    return Vehicle.fromJson(json);
   }
 
   Future<VehicleListing> create(Map<String, dynamic> body) async {

@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,24 +44,22 @@ final analyticsRepositoryProvider =
 
 const supportedLocales = [Locale('uz'), Locale('ru'), Locale('en')];
 
-/// The chosen language, or the device's if it is one we speak.
+/// The chosen language.
 ///
-/// Detected from the device on first launch and changeable at any time, per
-/// the specification. Persisted, so a user who picked Russian on an Uzbek
-/// handset is not reset to Uzbek every launch.
+/// First launch is deterministic: **Uzbek**, always. It used to follow the
+/// handset, which made the same build open in a different language on every
+/// device — an emulator set to en_US showed English to an Uzbek user — and
+/// made "what does a new user see" unanswerable. Onboarding's very first
+/// step is the language picker, so nothing is lost by not guessing.
+///
+/// The choice is persisted, so a user who picked Russian is not reset on the
+/// next launch.
 class LocaleController extends StateNotifier<Locale> {
-  LocaleController(this._store) : super(_deviceDefault()) {
+  LocaleController(this._store) : super(const Locale('uz')) {
     _restore();
   }
 
   final TokenStore _store;
-
-  static Locale _deviceDefault() {
-    final device = ui.PlatformDispatcher.instance.locale.languageCode;
-    return supportedLocales.any((l) => l.languageCode == device)
-        ? Locale(device)
-        : const Locale('uz');
-  }
 
   Future<void> _restore() async {
     final saved = await _store.readLocale();
@@ -216,6 +213,12 @@ final myLoadsProvider = FutureProvider.autoDispose<List<CargoLoad>>((ref) async 
       .search(const LoadQuery(status: null, mine: true));
 });
 
+final loadBidsProvider =
+    FutureProvider.autoDispose.family<List<Bid>, String>((ref, loadId) async {
+  ref.watch(authProvider);
+  return ref.watch(loadsRepositoryProvider).bidsFor(loadId);
+});
+
 final myVehiclesProvider = FutureProvider.autoDispose<List<Vehicle>>((ref) async {
   ref.watch(authProvider);
   return ref.watch(vehiclesRepositoryProvider).mine();
@@ -229,6 +232,23 @@ final verificationProvider =
 
 final listingQueryProvider =
     StateProvider<ListingQuery>((ref) => const ListingQuery());
+
+/// One listing plus the truck behind it, for the market's detail screen.
+///
+/// Two calls rather than one denormalised payload: the listing carries the
+/// offer (route, window, free space, rate) and the vehicle carries the specs,
+/// and both endpoints already exist and are public.
+final listingDetailProvider = FutureProvider.autoDispose
+    .family<({VehicleListing listing, Vehicle vehicle}), String>((ref, id) async {
+  final auth = ref.watch(authProvider);
+  final repo = ref.watch(listingsRepositoryProvider);
+  final listing = await repo.detail(id, authenticated: auth.isAuthenticated);
+  final vehicle = await repo.vehicle(
+    listing.vehicleId,
+    authenticated: auth.isAuthenticated,
+  );
+  return (listing: listing, vehicle: vehicle);
+});
 
 final listingsProvider =
     FutureProvider.autoDispose.family<List<VehicleListing>, bool>((ref, mine) async {

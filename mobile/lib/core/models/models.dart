@@ -146,6 +146,7 @@ class CargoLoad {
     this.pickupUntil,
     this.deliverBy,
     this.shipperName,
+    this.shipperId,
     this.matchCount = 0,
     this.currency = 'UZS',
     this.fxRateToUzs = 1,
@@ -170,6 +171,7 @@ class CargoLoad {
   final DateTime? pickupUntil;
   final DateTime? deliverBy;
   final String? shipperName;
+  final String? shipperId;
   final int matchCount;
   final String currency;
   final double fxRateToUzs;
@@ -204,6 +206,7 @@ class CargoLoad {
         pickupUntil: _toDate(json['pickup_until']),
         deliverBy: _toDate(json['deliver_by']),
         shipperName: json['shipper_name']?.toString(),
+        shipperId: json['shipper_id']?.toString(),
         matchCount: _toInt(json['match_count']),
         currency: json['currency']?.toString() ?? 'UZS',
         fxRateToUzs: json['fx_rate_to_uzs'] == null
@@ -214,6 +217,51 @@ class CargoLoad {
                 ?.map((e) => e.toString())
                 .toList() ??
             const [],
+      );
+}
+
+/// A carrier's offer on a load, as the shipper sees it.
+class Bid {
+  const Bid({
+    required this.id,
+    required this.amountUzs,
+    required this.status,
+    required this.carrierName,
+    required this.carrierRating,
+    required this.plateNumber,
+    required this.vType,
+    this.capacityKg,
+    this.makeModel,
+    this.message,
+    this.createdAt,
+  });
+
+  final String id;
+  final int amountUzs;
+  final String status;
+  final String carrierName;
+  final double carrierRating;
+  final String plateNumber;
+  final String vType;
+  final int? capacityKg;
+  final String? makeModel;
+  final String? message;
+  final DateTime? createdAt;
+
+  bool get isPending => status == 'PENDING';
+
+  factory Bid.fromJson(Map<String, dynamic> json) => Bid(
+        id: json['id']?.toString() ?? '',
+        amountUzs: _toInt(json['amount_uzs']),
+        status: json['status']?.toString() ?? 'PENDING',
+        carrierName: json['carrier_name']?.toString() ?? '',
+        carrierRating: _toDouble(json['carrier_rating']),
+        plateNumber: json['plate_number']?.toString() ?? '',
+        vType: json['v_type']?.toString() ?? 'OTHER',
+        capacityKg: json['capacity_kg'] == null ? null : _toInt(json['capacity_kg']),
+        makeModel: json['make_model']?.toString(),
+        message: json['message']?.toString(),
+        createdAt: _toDate(json['created_at']),
       );
 }
 
@@ -230,6 +278,7 @@ class Vehicle {
     this.model,
     this.productionYear,
     this.hasTrailer = false,
+    this.trailerType,
     this.photoUrl,
     this.rejectionReason,
   });
@@ -245,6 +294,7 @@ class Vehicle {
   final String? model;
   final int? productionYear;
   final bool hasTrailer;
+  final String? trailerType;
   final String? photoUrl;
   final String? rejectionReason;
 
@@ -252,6 +302,12 @@ class Vehicle {
     final parts = [make, model].where((p) => p != null && p.isNotEmpty).join(' ');
     return parts.isEmpty ? plateNumber : parts;
   }
+
+  /// One line for a truck picker. [displayName] falls back to the plate when a
+  /// driver never filled in make and model, so joining the two unconditionally
+  /// rendered "10 B 405 KR · 10 B 405 KR" for every seeded vehicle.
+  String get pickerLabel =>
+      displayName == plateNumber ? plateNumber : '$plateNumber · $displayName';
 
   factory Vehicle.fromJson(Map<String, dynamic> json) => Vehicle(
         id: json['id']?.toString() ?? '',
@@ -265,6 +321,7 @@ class Vehicle {
         model: json['model']?.toString(),
         productionYear: json['production_year'] == null ? null : _toInt(json['production_year']),
         hasTrailer: json['has_trailer'] == true,
+        trailerType: json['trailer_type']?.toString(),
         photoUrl: json['photo_url']?.toString(),
         rejectionReason: json['rejection_reason']?.toString(),
       );
@@ -433,6 +490,9 @@ class Trip {
     this.carrierName,
     this.shipperName,
     this.plateNumber,
+    this.vType,
+    this.pickup,
+    this.dropoff,
     this.currentPosition,
   });
 
@@ -446,21 +506,37 @@ class Trip {
   final String? carrierName;
   final String? shipperName;
   final String? plateNumber;
+  final String? vType;
+  final GeoPoint? pickup;
+  final GeoPoint? dropoff;
   final GeoPoint? currentPosition;
 
-  factory Trip.fromJson(Map<String, dynamic> json) => Trip(
-        id: json['id']?.toString() ?? '',
-        status: json['status']?.toString() ?? 'ASSIGNED',
-        agreedPriceUzs: _toInt(json['agreed_price_uzs']),
-        plannedKm: _toDouble(json['planned_km']),
-        loadTitle: json['load_title']?.toString() ?? json['title']?.toString(),
-        pickupCity: json['pickup_city']?.toString(),
-        dropoffCity: json['dropoff_city']?.toString(),
-        carrierName: json['carrier_name']?.toString(),
-        shipperName: json['shipper_name']?.toString(),
-        plateNumber: json['plate_number']?.toString(),
-        currentPosition: GeoPoint.tryParse(json['current_position']),
-      );
+  /// The API nests the load, vehicle and participants (see `_serialize_trip`
+  /// in `backend/app/api/v1/trips.py`). This read the flat keys that shape
+  /// never had, so every trip rendered as "— → —" with no title or plate.
+  factory Trip.fromJson(Map<String, dynamic> json) {
+    Map<String, dynamic> sub(String key) =>
+        json[key] is Map ? (json[key] as Map).cast<String, dynamic>() : const {};
+    final load = sub('load');
+    final vehicle = sub('vehicle');
+
+    return Trip(
+      id: json['id']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'ASSIGNED',
+      agreedPriceUzs: _toInt(json['agreed_price_uzs']),
+      plannedKm: _toDouble(json['planned_km']),
+      loadTitle: load['title']?.toString(),
+      pickupCity: load['pickup_city']?.toString(),
+      dropoffCity: load['dropoff_city']?.toString(),
+      pickup: GeoPoint.tryParse(load['pickup']),
+      dropoff: GeoPoint.tryParse(load['dropoff']),
+      carrierName: sub('carrier')['name']?.toString(),
+      shipperName: sub('shipper')['name']?.toString(),
+      plateNumber: vehicle['plate_number']?.toString(),
+      vType: vehicle['v_type']?.toString(),
+      currentPosition: GeoPoint.tryParse(vehicle['location']),
+    );
+  }
 }
 
 class AppNotification {

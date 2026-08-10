@@ -102,7 +102,11 @@ class _Body extends ConsumerWidget {
                     Text(l.loadBudget,
                         style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
                     Text(
-                      '${Fmt.uzsShort(load.budgetMinUzs, locale: lc)} – ${Fmt.uzs(load.budgetMaxUzs, locale: lc)}',
+                      // Both ends in full, unit once. Abbreviating only the
+                      // lower bound produced "2.1 M – 2 600 000 so'm", which
+                      // reads as two different kinds of number.
+                      '${Fmt.grouped(load.budgetMinUzs)} – '
+                      '${Fmt.uzs(load.budgetMaxUzs, locale: lc)}',
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -115,7 +119,7 @@ class _Body extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
               _Row(label: l.loadWeight, value: Fmt.kg(load.weightKg, locale: lc)),
-              _Row(label: l.loadVolume, value: Fmt.m3(load.volumeM3)),
+              _Row(label: l.loadVolume, value: Fmt.m3(load.volumeM3, locale: lc)),
               _Row(
                   label: l.loadCargoType,
                   value: Labels.cargoType(context, load.cargoType)),
@@ -133,11 +137,11 @@ class _Body extends ConsumerWidget {
               ),
               _Row(label: l.loadPickupAddress, value: load.pickupCity),
               _Row(label: l.loadDropoffAddress, value: load.dropoffCity),
-              _Row(label: l.loadPickupFrom, value: Fmt.fullDate(load.pickupFrom)),
-              _Row(label: l.loadPickupUntil, value: Fmt.fullDate(load.pickupUntil)),
-              _Row(label: l.loadDeliverBy, value: Fmt.fullDate(load.deliverBy)),
+              _Row(label: l.loadPickupFrom, value: Fmt.fullDate(load.pickupFrom, locale: lc)),
+              _Row(label: l.loadPickupUntil, value: Fmt.fullDate(load.pickupUntil, locale: lc)),
+              _Row(label: l.loadDeliverBy, value: Fmt.fullDate(load.deliverBy, locale: lc)),
               if (load.shipperName != null)
-                _Row(label: l.profileName, value: load.shipperName!),
+                _Row(label: l.roleShipper, value: load.shipperName!),
               const SizedBox(height: 24),
               if (!auth.isAuthenticated)
                 FilledButton(
@@ -146,6 +150,10 @@ class _Body extends ConsumerWidget {
                 )
               else if (isDriver && load.status == 'OPEN')
                 _BidButton(load: load),
+              // The shipper who posted this load sees the offers on it. The
+              // server enforces the same rule; this only avoids a request that
+              // would be refused.
+              if (auth.user?.id == load.shipperId) _ReceivedBids(load: load),
             ],
           ),
         ),
@@ -336,7 +344,7 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
                   for (final vehicle in usable)
                     DropdownMenuItem(
                       value: vehicle.id,
-                      child: Text('${vehicle.plateNumber} · ${vehicle.displayName}'),
+                      child: Text(vehicle.pickerLabel),
                     ),
                 ],
                 onChanged: (value) => setState(() => _vehicleId = value),
@@ -370,6 +378,200 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+/// Offers on the shipper's own load, with the one action that turns a match
+/// into a commitment.
+class _ReceivedBids extends ConsumerStatefulWidget {
+  const _ReceivedBids({required this.load});
+
+  final CargoLoad load;
+
+  @override
+  ConsumerState<_ReceivedBids> createState() => _ReceivedBidsState();
+}
+
+class _ReceivedBidsState extends ConsumerState<_ReceivedBids> {
+  /// Which bid is being accepted, so the tapped row shows progress and every
+  /// row is disabled — accepting twice would race the server's transaction.
+  String? _accepting;
+
+  Future<void> _accept(Bid bid) async {
+    final l = L.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.surface,
+        title: Text(l.bidAccept),
+        content: Text(l.bidAcceptConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l.actionCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.bidAccept),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _accepting = bid.id);
+    try {
+      await ref.read(loadsRepositoryProvider).acceptBid(bid.id);
+      if (!mounted) return;
+      ref.invalidate(loadBidsProvider(widget.load.id));
+      ref.invalidate(myLoadsProvider);
+      ref.invalidate(tripsProvider('shipper'));
+      showSuccess(context, l.bidAccepted);
+    } catch (error) {
+      if (mounted) showApiError(context, error);
+    } finally {
+      if (mounted) setState(() => _accepting = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final lc = Localizations.localeOf(context).languageCode;
+    final bids = ref.watch(loadBidsProvider(widget.load.id));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 28),
+        Text(l.bidsTitle,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 12),
+        bids.when(
+          loading: () => const SkeletonList(count: 2, height: 88, nested: true),
+          error: (error, _) => ErrorView(
+            error: error,
+            onRetry: () => ref.invalidate(loadBidsProvider(widget.load.id)),
+          ),
+          data: (items) => items.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: Text(l.bidsEmpty,
+                        style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (final bid in items)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: bid.status == 'ACCEPTED'
+                                ? AppTheme.accent
+                                : AppTheme.surfaceHigh,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(bid.carrierName,
+                                      style: const TextStyle(
+                                          fontSize: 15, fontWeight: FontWeight.w600)),
+                                ),
+                                StatusPill(
+                                  label: switch (bid.status) {
+                                    'ACCEPTED' => l.bidStatusACCEPTED,
+                                    'REJECTED' => l.bidStatusREJECTED,
+                                    _ => l.bidStatusPENDING,
+                                  },
+                                  tone: switch (bid.status) {
+                                    'ACCEPTED' => StatusTone.positive,
+                                    'REJECTED' => StatusTone.negative,
+                                    _ => StatusTone.warning,
+                                  },
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              [
+                                if (bid.makeModel != null &&
+                                    bid.makeModel!.isNotEmpty)
+                                  bid.makeModel!,
+                                bid.plateNumber,
+                                Labels.vehicleType(context, bid.vType),
+                                if (bid.capacityKg != null)
+                                  Fmt.kg(bid.capacityKg!, locale: lc),
+                                '★ ${bid.carrierRating.toStringAsFixed(1)}',
+                              ].join(' · '),
+                              style: const TextStyle(
+                                  color: AppTheme.muted, fontSize: 12),
+                            ),
+                            if (bid.createdAt != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  Fmt.dateTime(bid.createdAt),
+                                  style: const TextStyle(
+                                      color: AppTheme.muted, fontSize: 11),
+                                ),
+                              ),
+                            if (bid.message != null && bid.message!.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(bid.message!,
+                                  style: const TextStyle(fontSize: 12)),
+                            ],
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Text(
+                                  Fmt.uzs(bid.amountUzs, locale: lc),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.accent,
+                                    fontFeatures: [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                                const Spacer(),
+                                if (bid.isPending && widget.load.status == 'OPEN')
+                                  FilledButton(
+                                    // Every row is disabled while one is in
+                                    // flight: two accepts would race the
+                                    // server's single transaction.
+                                    onPressed: _accepting != null
+                                        ? null
+                                        : () => _accept(bid),
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(120, 40),
+                                    ),
+                                    child: _accepting == bid.id
+                                        ? const SizedBox(
+                                            height: 18,
+                                            width: 18,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2))
+                                        : Text(l.bidAccept),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
     );
   }
 }

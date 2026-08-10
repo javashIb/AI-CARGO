@@ -174,4 +174,82 @@ void main() {
       expect(load.volumeM3, 72.0);
     });
   });
+
+  group('Trip', () {
+    // The payload nests load, vehicle and participants. Reading flat keys
+    // silently produced "— → —" with no title, plate or map, on every trip.
+    const payload = {
+      'id': 't1',
+      'status': 'ASSIGNED',
+      'agreed_price_uzs': 2500000,
+      'planned_km': 581.4,
+      'load': {
+        'title': 'Paxta tolasi',
+        'pickup_city': 'Tashkent',
+        'dropoff_city': 'Bukhara',
+        'pickup': {'lat': 41.2995, 'lng': 69.2401},
+        'dropoff': {'lat': 39.7747, 'lng': 64.4286},
+      },
+      'vehicle': {
+        'plate_number': '95 G 188 DE',
+        'v_type': 'TENT',
+        'location': {'lat': 40.5, 'lng': 67.0},
+      },
+      'carrier': {'name': "Sardor Yo'ldoshev"},
+      'shipper': {'name': 'Javohir Ibragimov'},
+    };
+
+    test('reads the load, vehicle and both participants out of the nesting', () {
+      final trip = Trip.fromJson(Map<String, dynamic>.from(payload));
+
+      expect(trip.pickupCity, 'Tashkent');
+      expect(trip.dropoffCity, 'Bukhara');
+      expect(trip.loadTitle, 'Paxta tolasi');
+      expect(trip.plateNumber, '95 G 188 DE');
+      expect(trip.vType, 'TENT');
+      expect(trip.carrierName, "Sardor Yo'ldoshev");
+      expect(trip.shipperName, 'Javohir Ibragimov');
+      expect(trip.pickup?.lat, 41.2995);
+      expect(trip.currentPosition?.lng, 67.0);
+    });
+
+    test('survives a payload with the nested objects missing', () {
+      final trip = Trip.fromJson({'id': 't2', 'status': 'DELIVERED'});
+
+      expect(trip.pickupCity, isNull);
+      expect(trip.plateNumber, isNull);
+      expect(trip.pickup, isNull);
+      expect(trip.agreedPriceUzs, 0);
+    });
+  });
+
+  group('Bid', () {
+    test('parses every field the shipper\'s bid card draws', () {
+      final bid = Bid.fromJson({
+        'id': 'b1',
+        'amount_uzs': 2500000,
+        'status': 'PENDING',
+        'carrier_name': "Sardor Yo'ldoshev",
+        'carrier_rating': '5.00',
+        'plate_number': '95 G 188 DE',
+        'v_type': 'TENT',
+        'capacity_kg': 32999,
+        'make_model': 'MAN TGX 18.440',
+        'message': 'Bugun yuklayman',
+        'created_at': '2026-08-10T09:56:00Z',
+      });
+
+      expect(bid.amountUzs, 2500000);
+      expect(bid.isPending, isTrue);
+      expect(bid.carrierRating, 5.0);
+      expect(bid.capacityKg, 32999);
+      expect(bid.makeModel, 'MAN TGX 18.440');
+      expect(bid.createdAt, isNotNull);
+    });
+
+    test('an accepted bid is no longer pending', () {
+      final bid = Bid.fromJson({'id': 'b2', 'status': 'ACCEPTED'});
+      expect(bid.isPending, isFalse);
+    });
+  });
 }
