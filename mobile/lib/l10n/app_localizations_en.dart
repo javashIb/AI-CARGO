@@ -540,6 +540,12 @@ class LEn extends L {
   String get filterMaxWeight => 'Maximum weight';
 
   @override
+  String get filterMinCapacity => 'Min. capacity (kg)';
+
+  @override
+  String get searchTrucksHint => 'City or plate number';
+
+  @override
   String get filterVehicleType => 'Body type';
 
   @override

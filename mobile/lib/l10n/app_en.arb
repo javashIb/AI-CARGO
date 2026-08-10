@@ -172,6 +172,8 @@
   "filterTo": "To",
   "filterMinPrice": "Minimum price",
   "filterMaxWeight": "Maximum weight",
+  "filterMinCapacity": "Min. capacity (kg)",
+  "searchTrucksHint": "City or plate number",
   "filterVehicleType": "Body type",
   "filterDate": "Date",
   "sortTitle": "Sort",

@@ -227,10 +227,19 @@ final verificationProvider =
   return ref.watch(verificationRepositoryProvider).overview();
 });
 
+final listingQueryProvider =
+    StateProvider<ListingQuery>((ref) => const ListingQuery());
+
 final listingsProvider =
     FutureProvider.autoDispose.family<List<VehicleListing>, bool>((ref, mine) async {
   final auth = ref.watch(authProvider);
+  final q = ref.watch(listingQueryProvider);
   return ref.watch(listingsRepositoryProvider).search(
+        originCity: q.originCity,
+        destCity: q.destCity,
+        vType: q.vType,
+        minCapacityKg: q.minCapacityKg,
+        sort: q.sort,
         mine: mine,
         authenticated: auth.isAuthenticated,
       );

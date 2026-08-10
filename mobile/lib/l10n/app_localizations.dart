@@ -1131,6 +1131,18 @@ abstract class L {
   /// **'Eng ko\'p og\'irlik'**
   String get filterMaxWeight;
 
+  /// No description provided for @filterMinCapacity.
+  ///
+  /// In uz, this message translates to:
+  /// **'Eng kam sig\'im (kg)'**
+  String get filterMinCapacity;
+
+  /// No description provided for @searchTrucksHint.
+  ///
+  /// In uz, this message translates to:
+  /// **'Shahar yoki davlat raqami'**
+  String get searchTrucksHint;
+
   /// No description provided for @filterVehicleType.
   ///
   /// In uz, this message translates to:

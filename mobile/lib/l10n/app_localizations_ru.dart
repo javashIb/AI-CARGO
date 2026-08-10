@@ -543,6 +543,12 @@ class LRu extends L {
   String get filterMaxWeight => 'Максимальный вес';
 
   @override
+  String get filterMinCapacity => 'Мин. грузоподъёмность (кг)';
+
+  @override
+  String get searchTrucksHint => 'Город или гос. номер';
+
+  @override
   String get filterVehicleType => 'Тип кузова';
 
   @override

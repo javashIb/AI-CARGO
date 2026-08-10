@@ -172,6 +172,8 @@
   "filterTo": "Куда",
   "filterMinPrice": "Минимальная цена",
   "filterMaxWeight": "Максимальный вес",
+  "filterMinCapacity": "Мин. грузоподъёмность (кг)",
+  "searchTrucksHint": "Город или гос. номер",
   "filterVehicleType": "Тип кузова",
   "filterDate": "Дата",
   "sortTitle": "Сортировка",

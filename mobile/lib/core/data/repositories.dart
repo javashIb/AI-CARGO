@@ -293,6 +293,39 @@ class VerificationRepository {
       _api.post<dynamic>('/vehicles/$vehicleId/verification/submit');
 }
 
+/// Search parameters for the truck market, mirroring LoadQuery.
+class ListingQuery {
+  const ListingQuery({
+    this.originCity,
+    this.destCity,
+    this.vType,
+    this.minCapacityKg,
+    this.sort = 'soonest',
+    this.mine = false,
+  });
+
+  final String? originCity;
+  final String? destCity;
+  final String? vType;
+  final int? minCapacityKg;
+  final String sort;
+  final bool mine;
+
+  /// How many filters beyond the defaults are set — drives the badge, so a
+  /// short list is explained rather than mysterious.
+  int get activeCount =>
+      [originCity, destCity, vType, minCapacityKg].where((v) => v != null).length;
+
+  ListingQuery copyWith({String? sort, bool? mine}) => ListingQuery(
+        originCity: originCity,
+        destCity: destCity,
+        vType: vType,
+        minCapacityKg: minCapacityKg,
+        sort: sort ?? this.sort,
+        mine: mine ?? this.mine,
+      );
+}
+
 class ListingsRepository {
   ListingsRepository(this._api);
   final ApiClient _api;

@@ -210,6 +210,8 @@
   "filterTo": "Qayerga",
   "filterMinPrice": "Eng kam narx",
   "filterMaxWeight": "Eng ko'p og'irlik",
+  "filterMinCapacity": "Eng kam sig'im (kg)",
+  "searchTrucksHint": "Shahar yoki davlat raqami",
   "filterVehicleType": "Kuzov turi",
   "filterDate": "Sana",
   "sortTitle": "Saralash",

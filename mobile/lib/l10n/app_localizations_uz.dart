@@ -544,6 +544,12 @@ class LUz extends L {
   String get filterMaxWeight => 'Eng ko\'p og\'irlik';
 
   @override
+  String get filterMinCapacity => 'Eng kam sig\'im (kg)';
+
+  @override
+  String get searchTrucksHint => 'Shahar yoki davlat raqami';
+
+  @override
   String get filterVehicleType => 'Kuzov turi';
 
   @override
