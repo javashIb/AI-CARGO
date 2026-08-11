@@ -151,6 +151,10 @@ def _serialize(row: Any) -> ListingOut:
 async def list_listings(
     session: DbSession,
     user: OptionalUser,
+    q: Annotated[
+        str | None,
+        Query(description="Free text over cities, plate number and carrier name"),
+    ] = None,
     origin_city: Annotated[str | None, Query()] = None,
     dest_city: Annotated[str | None, Query()] = None,
     v_type: Annotated[str | None, Query()] = None,
@@ -194,6 +198,14 @@ async def list_listings(
     if min_capacity_kg:
         clauses.append("vl.free_capacity_kg >= :min_capacity")
         params["min_capacity"] = min_capacity_kg
+    if q:
+        # The same free-text reach the cargo market has: a broker types a city,
+        # a plate or a haulier's name and expects the market to narrow.
+        clauses.append(
+            "(vl.origin_city ILIKE :q OR vl.dest_city ILIKE :q"
+            " OR v.plate_number ILIKE :q OR u.full_name ILIKE :q)"
+        )
+        params["q"] = f"%{q.strip()}%"
     if available_on:
         clauses.append(":on_date BETWEEN vl.available_from AND vl.available_until")
         params["on_date"] = available_on

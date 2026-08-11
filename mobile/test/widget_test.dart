@@ -1,5 +1,6 @@
 import 'package:ai_cargo/core/format.dart';
 import 'package:ai_cargo/core/models/models.dart';
+import 'package:ai_cargo/core/labels.dart';
 import 'package:ai_cargo/core/network/api_exception.dart';
 import 'package:ai_cargo/l10n/app_localizations.dart';
 import 'package:flutter/widgets.dart';
@@ -318,6 +319,93 @@ void main() {
             ApiException(code: code, message: uzbek).localized(context);
         expect(localized, isNot(uzbek), reason: '$code has no translation');
       }
+    });
+  });
+
+  group('AppUser roles', () {
+    AppUser withRoles(List<String> roles) => AppUser.fromJson({
+          'id': 'u1',
+          'phone': '+998900000000',
+          'full_name': 'Test',
+          'roles': roles,
+          'locale': 'uz',
+          'rating': 5,
+          'completed_trips': 0,
+          'verification_status': 'APPROVED',
+        });
+
+    test('a logistician lands on their own dashboard, not the shipper one', () {
+      expect(withRoles(['LOGISTICIAN']).primaryRole, 'LOGISTICIAN');
+    });
+
+    test('carrier wins when an account holds several roles', () {
+      // A dispatcher who also ships can switch; a driver shown a shipper
+      // dashboard is simply lost.
+      expect(withRoles(['SHIPPER', 'CARRIER']).primaryRole, 'CARRIER');
+    });
+
+    test('brokering is open to the load owner and to any logistician', () {
+      // Mirrors the gate in load_detail_screen.dart: a logistician owns no
+      // cargo, so an owner-only check hid the matching engine from the one
+      // role whose entire job is running it.
+      bool canBroker(AppUser user, String shipperId) =>
+          user.id == shipperId || user.hasRole('LOGISTICIAN');
+
+      final logistician = withRoles(['LOGISTICIAN']);
+      final shipper = withRoles(['SHIPPER']);
+      final driver = withRoles(['CARRIER']);
+
+      expect(canBroker(logistician, 'someone-else'), isTrue);
+      expect(canBroker(shipper, shipper.id), isTrue);
+      expect(canBroker(shipper, 'someone-else'), isFalse);
+      expect(canBroker(driver, 'someone-else'), isFalse);
+    });
+  });
+
+  group('Body type labels', () {
+    /// A context carrying real generated localizations for `locale`.
+    Future<BuildContext> localised(WidgetTester tester, String locale) async {
+      late BuildContext captured;
+      await tester.pumpWidget(
+        Localizations(
+          locale: Locale(locale),
+          delegates: L.localizationsDelegates,
+          child: Builder(
+            builder: (context) {
+              captured = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return captured;
+    }
+
+    testWidgets('every body type is translated, distinctly, in all three',
+        (tester) async {
+      // "Tralk" sat in the Uzbek LOWBOY slot unnoticed: a stray letter in a
+      // dropdown item nobody selects is invisible until a driver reads it.
+      for (final locale in const ['uz', 'ru', 'en']) {
+        final context = await localised(tester, locale);
+        final seen = <String, String>{};
+
+        for (final wire in Labels.vehicleTypes) {
+          final label = Labels.vehicleType(context, wire);
+          expect(label.trim(), isNotEmpty, reason: '$wire in $locale');
+          // A duplicate means two body types collapsed onto one label and a
+          // filter chip would be ambiguous.
+          expect(seen.containsKey(label), isFalse,
+              reason: '$wire and ${seen[label]} share "$label" in $locale');
+          seen[label] = wire;
+        }
+      }
+    });
+
+    testWidgets('an unknown body type falls back rather than crashing',
+        (tester) async {
+      final context = await localised(tester, 'uz');
+      expect(Labels.vehicleType(context, 'NOT_A_REAL_TYPE'), 'Boshqa');
+      expect(Labels.vehicleType(context, null), 'Boshqa');
     });
   });
 }

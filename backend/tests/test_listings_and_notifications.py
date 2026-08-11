@@ -23,9 +23,19 @@ NOW = datetime.now(UTC)
 
 
 async def _approved_vehicle(session: AsyncSession, user: User) -> uuid.UUID:
+    """The carrier's roomiest approved truck.
+
+    Ordered rather than `LIMIT 1` on an unordered scan: the listings below
+    advertise a fixed tonnage, and "whichever row Postgres returns first"
+    changes when the database is reseeded, which silently turned these into
+    CAPACITY_EXCEEDS_VEHICLE failures that had nothing to do with the code.
+    """
     vehicle_id = (
         await session.execute(
-            text("SELECT id FROM vehicles WHERE carrier_id = :cid LIMIT 1"),
+            text(
+                "SELECT id FROM vehicles WHERE carrier_id = :cid"
+                " ORDER BY capacity_kg DESC LIMIT 1"
+            ),
             {"cid": user.id},
         )
     ).scalar()
@@ -187,7 +197,10 @@ class TestBrowseListings:
     ) -> None:
         client, user = api_client
         vehicle_id = await _approved_vehicle(db_session, user)
-        await client.post("/api/v1/vehicle-listings", json=_listing_body(vehicle_id))
+        created = await client.post(
+            "/api/v1/vehicle-listings", json=_listing_body(vehicle_id)
+        )
+        listing_id = created.json()["id"]
 
         hit = await client.get(
             "/api/v1/vehicle-listings",
@@ -197,8 +210,11 @@ class TestBrowseListings:
             "/api/v1/vehicle-listings", params={"origin_city": "Nukus"}
         )
 
-        assert hit.json()["count"] >= 1
-        assert miss.json()["count"] == 0
+        # Assert on this listing rather than on the size of the whole market:
+        # the seed publishes trucks on real corridors, so "no listing anywhere
+        # starts in Nukus" stopped being true and said nothing about the filter.
+        assert listing_id in {item["id"] for item in hit.json()["items"]}
+        assert listing_id not in {item["id"] for item in miss.json()["items"]}
 
     async def test_an_expired_listing_is_not_browsable(
         self, api_client: tuple[AsyncClient, User], db_session: AsyncSession

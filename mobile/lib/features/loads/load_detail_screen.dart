@@ -53,6 +53,12 @@ class _Body extends ConsumerWidget {
     final auth = ref.watch(authProvider);
     final lc = Localizations.localeOf(context).languageCode;
     final isDriver = auth.user?.hasRole('CARRIER') ?? false;
+    final isOwner = auth.user?.id == load.shipperId;
+    // A logistician owns no cargo and no trucks — brokering the two is the
+    // whole role, so the matching engine has to be reachable from any load,
+    // not only from one the viewer posted.
+    final canBroker =
+        isOwner || (auth.user?.hasRole('LOGISTICIAN') ?? false);
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
@@ -150,20 +156,18 @@ class _Body extends ConsumerWidget {
                 )
               else if (isDriver && load.status == 'OPEN')
                 _BidButton(load: load),
-              // The shipper who posted this load sees the offers on it. The
-              // server enforces the same rule; this only avoids a request that
-              // would be refused.
-              if (auth.user?.id == load.shipperId) ...[
-                if (load.status == 'OPEN') ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () => context.push('/loads/${load.id}/matches'),
-                    icon: const Icon(Icons.auto_awesome, size: 18),
-                    label: Text(l.matchFind),
-                  ),
-                ],
-                _ReceivedBids(load: load),
+              if (canBroker && load.status == 'OPEN') ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/loads/${load.id}/matches'),
+                  icon: const Icon(Icons.auto_awesome, size: 18),
+                  label: Text(l.matchFind),
+                ),
               ],
+              // Offers stay with the shipper who posted the load. The server
+              // enforces the same rule; this only avoids a request that would
+              // be refused.
+              if (isOwner) _ReceivedBids(load: load),
             ],
           ),
         ),

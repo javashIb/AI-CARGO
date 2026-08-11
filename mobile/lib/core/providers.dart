@@ -263,6 +263,7 @@ final listingsProvider =
   final auth = ref.watch(authProvider);
   final q = ref.watch(listingQueryProvider);
   return ref.watch(listingsRepositoryProvider).search(
+        q: q.q,
         originCity: q.originCity,
         destCity: q.destCity,
         vType: q.vType,

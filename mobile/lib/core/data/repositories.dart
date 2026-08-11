@@ -322,6 +322,7 @@ class VerificationRepository {
 /// Search parameters for the truck market, mirroring LoadQuery.
 class ListingQuery {
   const ListingQuery({
+    this.q,
     this.originCity,
     this.destCity,
     this.vType,
@@ -330,6 +331,7 @@ class ListingQuery {
     this.mine = false,
   });
 
+  final String? q;
   final String? originCity;
   final String? destCity;
   final String? vType;
@@ -339,10 +341,13 @@ class ListingQuery {
 
   /// How many filters beyond the defaults are set — drives the badge, so a
   /// short list is explained rather than mysterious.
-  int get activeCount =>
-      [originCity, destCity, vType, minCapacityKg].where((v) => v != null).length;
+  int get activeCount => [q, originCity, destCity, vType, minCapacityKg]
+      .where((v) => v != null && v != '')
+      .length;
 
-  ListingQuery copyWith({String? sort, bool? mine}) => ListingQuery(
+  ListingQuery copyWith({String? sort, bool? mine, String? q, bool clearQ = false}) =>
+      ListingQuery(
+        q: clearQ ? null : (q ?? this.q),
         originCity: originCity,
         destCity: destCity,
         vType: vType,
@@ -357,6 +362,7 @@ class ListingsRepository {
   final ApiClient _api;
 
   Future<List<VehicleListing>> search({
+    String? q,
     String? originCity,
     String? destCity,
     String? vType,
@@ -368,6 +374,7 @@ class ListingsRepository {
     final json = await _api.get<Map<String, dynamic>>(
       '/vehicle-listings',
       query: {
+        'q': q,
         'origin_city': originCity,
         'dest_city': destCity,
         'v_type': vType,

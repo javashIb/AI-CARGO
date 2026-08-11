@@ -37,15 +37,18 @@ from app.matching.scoring import ScoredMatch, score_candidate
 from app.matching.weights import DEFAULT_WEIGHTS
 from app.models.cargo import CargoLoad
 from app.models.enums import (
+    CurrencyCode,
     ListingStatus,
     LoadStatus,
     MatchStatus,
+    OfferStatus,
     TripStatus,
     UserRole,
     VehicleStatus,
     VehicleType,
     VerificationStatus,
 )
+from app.models.listing import VehicleListing
 from app.models.matching import Match
 from app.models.trade import TradeListing, TradeRequest
 from app.models.trip import Rating, Trip, TripEvent
@@ -457,6 +460,9 @@ def build_vehicles(
             capacity_kg = rng.randint(*spec.capacity_kg)
             volume_m3 = round(rng.uniform(*spec.volume_m3), 2)
 
+        # Which end of a corridor a deadheading truck set out from. That is
+        # where it is now, and the origin of the listing it would publish.
+        lane_origin: str | None = None
         if is_general_anchor or is_special_anchor:
             city = (
                 city_names[index - anchor_general_start]
@@ -477,6 +483,7 @@ def build_vehicles(
             current = point_along_corridor(origin, home, rng.uniform(0.08, 0.42), rng)
             home_base = jitter(CITIES[home], 10.0, rng)
             status = VehicleStatus.RETURNING_EMPTY
+            lane_origin = origin
         else:
             origin, home = rng.choice(lanes)
             home_base = jitter(CITIES[home], 12.0, rng)
@@ -535,6 +542,7 @@ def build_vehicles(
                 "fuel_l_per_100km": Decimal(f"{rng.uniform(*spec.fuel_l_per_100km):.2f}"),
                 "created_at": now - timedelta(days=rng.randint(20, 700)),
                 "_home_city": home,
+                "_lane_origin": lane_origin,
                 "_capacity_kg": capacity_kg,
                 "_volume_m3": volume_m3,
                 "_v_type": v_type,
@@ -970,6 +978,84 @@ def build_historical_matches(
 # --------------------------------------------------------------------------- #
 
 
+# --------------------------------------------------------------------------- #
+# vehicle listings — the supply side of the market a logistician works
+# --------------------------------------------------------------------------- #
+
+
+def build_vehicle_listings(
+    rng: random.Random, now: datetime, vehicles: list[dict]
+) -> list[dict]:
+    """Spare capacity a driver is advertising, drawn from the deadhead problem.
+
+    Every truck running home empty is a listing waiting to happen: it has a
+    known origin, a known destination and a whole trailer free. Without these
+    the truck market — the screen a logistician spends their day on — renders
+    a single row while the platform reports ninety free trucks, which reads as
+    a broken app rather than an empty market.
+
+    A smaller number of AVAILABLE trucks advertise with no destination, which
+    is the weaker but still real "I will go where the work is" signal.
+    """
+    rows: list[dict] = []
+
+    for vehicle in vehicles:
+        status = vehicle["_status"]
+        lane_origin = vehicle.get("_lane_origin")
+
+        if status is VehicleStatus.RETURNING_EMPTY and lane_origin:
+            origin_city: str = lane_origin
+            dest_city: str | None = vehicle["_home_city"]
+        elif status is VehicleStatus.AVAILABLE and rng.random() < 0.45:
+            origin_city = vehicle["_home_city"]
+            dest_city = None
+        else:
+            continue
+
+        # The whole trailer is free: this is spare capacity, not a part load.
+        capacity_kg = vehicle["_capacity_kg"]
+        volume_m3 = vehicle["_volume_m3"]
+
+        # Open now, and open long enough that a load posted tomorrow still
+        # fits. `refresh.py` shifts these with everything else.
+        available_from = now - timedelta(hours=rng.randint(1, 20))
+        available_until = now + timedelta(days=rng.randint(3, 12))
+
+        rows.append(
+            {
+                "id": det_uuid(rng),
+                "vehicle_id": vehicle["id"],
+                "carrier_id": vehicle["carrier_id"],
+                "origin_location": point(jitter(CITIES[origin_city], 8.0, rng)),
+                "origin_city": origin_city,
+                "dest_location": (
+                    point(jitter(CITIES[dest_city], 8.0, rng))
+                    if dest_city is not None
+                    else None
+                ),
+                "dest_city": dest_city,
+                "available_from": available_from,
+                "available_until": available_until,
+                "free_capacity_kg": capacity_kg,
+                "free_volume_m3": Decimal(f"{volume_m3:.2f}"),
+                # Slightly under the truck's own cost per km when it is running
+                # home empty — any revenue beats none on a leg already paid for.
+                "price_per_km_uzs": int(
+                    vehicle["cost_per_km_uzs"]
+                    * (0.72 if dest_city is not None else 1.0)
+                    * rng.uniform(0.95, 1.15)
+                ),
+                "currency": CurrencyCode.UZS,
+                "fx_rate_to_uzs": Decimal("1"),
+                "note": None,
+                "status": OfferStatus.ACTIVE,
+                "created_at": now - timedelta(hours=rng.randint(1, 48)),
+            }
+        )
+
+    return rows
+
+
 def build_trade(
     rng: random.Random, now: datetime, sellers: list[dict], buyers: list[dict]
 ) -> tuple[list[dict], list[dict]]:
@@ -1162,6 +1248,7 @@ async def seed() -> None:
     listing_rows, request_rows = build_trade(
         rng, now, groups["sellers"], groups["buyers"]
     )
+    vehicle_listing_rows = build_vehicle_listings(rng, now, vehicle_rows)
 
     async with SessionLocal() as session:
         await truncate_all(session)
@@ -1177,6 +1264,9 @@ async def seed() -> None:
         await session.execute(insert(Rating), strip_private(rating_rows))
         await session.execute(insert(TradeListing), strip_private(listing_rows))
         await session.execute(insert(TradeRequest), strip_private(request_rows))
+        await session.execute(
+            insert(VehicleListing), strip_private(vehicle_listing_rows)
+        )
 
         await apply_aggregates(session)
         await session.commit()
@@ -1204,6 +1294,7 @@ async def seed() -> None:
         "trips": len(trip_rows),
         "trip_events": len(event_rows),
         "ratings": len(rating_rows),
+        "vehicle_listings": len(vehicle_listing_rows),
         "trade_listings": len(listing_rows),
         "trade_requests": len(request_rows),
     }

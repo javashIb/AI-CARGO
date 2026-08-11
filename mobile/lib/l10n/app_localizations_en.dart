@@ -717,6 +717,9 @@ class LEn extends L {
   String get searchHint => 'City or cargo name';
 
   @override
+  String get searchTrucksHint => 'City or plate number';
+
+  @override
   String get filterTitle => 'Filters';
 
   @override
@@ -735,9 +738,6 @@ class LEn extends L {
   String get filterMinCapacity => 'Min. capacity (kg)';
 
   @override
-  String get searchTrucksHint => 'City or plate number';
-
-  @override
   String get filterVehicleType => 'Body type';
 
   @override
@@ -748,6 +748,9 @@ class LEn extends L {
 
   @override
   String get sortNewest => 'Newest first';
+
+  @override
+  String get sortCapacityDesc => 'Capacity: largest first';
 
   @override
   String get sortBudgetDesc => 'Price: high to low';

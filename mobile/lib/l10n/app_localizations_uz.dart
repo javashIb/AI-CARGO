@@ -566,7 +566,7 @@ class LUz extends L {
   String get vTypeBOX => 'Yopiq kuzov';
 
   @override
-  String get vTypeLOWBOY => 'Tralk';
+  String get vTypeLOWBOY => 'Tral';
 
   @override
   String get vTypeISOTHERMAL => 'Izotermik';
@@ -726,6 +726,9 @@ class LUz extends L {
   String get searchHint => 'Shahar yoki yuk nomi';
 
   @override
+  String get searchTrucksHint => 'Shahar yoki davlat raqami';
+
+  @override
   String get filterTitle => 'Filtrlar';
 
   @override
@@ -744,9 +747,6 @@ class LUz extends L {
   String get filterMinCapacity => 'Eng kam sig\'im (kg)';
 
   @override
-  String get searchTrucksHint => 'Shahar yoki davlat raqami';
-
-  @override
   String get filterVehicleType => 'Kuzov turi';
 
   @override
@@ -757,6 +757,9 @@ class LUz extends L {
 
   @override
   String get sortNewest => 'Eng yangi';
+
+  @override
+  String get sortCapacityDesc => 'Sig\'im: kattadan';
 
   @override
   String get sortBudgetDesc => 'Narx: yuqoridan';

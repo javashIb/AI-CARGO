@@ -1146,7 +1146,7 @@ abstract class L {
   /// No description provided for @vTypeLOWBOY.
   ///
   /// In uz, this message translates to:
-  /// **'Tralk'**
+  /// **'Tral'**
   String get vTypeLOWBOY;
 
   /// No description provided for @vTypeISOTHERMAL.
@@ -1455,6 +1455,12 @@ abstract class L {
   /// **'Shahar yoki yuk nomi'**
   String get searchHint;
 
+  /// No description provided for @searchTrucksHint.
+  ///
+  /// In uz, this message translates to:
+  /// **'Shahar yoki davlat raqami'**
+  String get searchTrucksHint;
+
   /// No description provided for @filterTitle.
   ///
   /// In uz, this message translates to:
@@ -1491,12 +1497,6 @@ abstract class L {
   /// **'Eng kam sig\'im (kg)'**
   String get filterMinCapacity;
 
-  /// No description provided for @searchTrucksHint.
-  ///
-  /// In uz, this message translates to:
-  /// **'Shahar yoki davlat raqami'**
-  String get searchTrucksHint;
-
   /// No description provided for @filterVehicleType.
   ///
   /// In uz, this message translates to:
@@ -1520,6 +1520,12 @@ abstract class L {
   /// In uz, this message translates to:
   /// **'Eng yangi'**
   String get sortNewest;
+
+  /// No description provided for @sortCapacityDesc.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sig\'im: kattadan'**
+  String get sortCapacityDesc;
 
   /// No description provided for @sortBudgetDesc.
   ///

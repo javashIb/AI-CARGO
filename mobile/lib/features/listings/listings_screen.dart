@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,6 +28,28 @@ class ListingsScreen extends ConsumerStatefulWidget {
 
 class _ListingsScreenState extends ConsumerState<ListingsScreen> {
   bool _mineOnly = false;
+  final _searchController = TextEditingController();
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Debounced, like the cargo market: a request per keystroke is a request
+  /// per character over a mobile connection, and late responses would arrive
+  /// out of order and make the list flicker.
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      final text = value.trim();
+      ref.read(listingQueryProvider.notifier).update(
+            (query) => query.copyWith(q: text, clearQ: text.isEmpty),
+          );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +108,30 @@ class _ListingsScreenState extends ConsumerState<ListingsScreen> {
       body: Column(
         children: [
           if (!widget.embedded || !auth.isAuthenticated) const SignUpPrompt(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) {
+                _onSearchChanged(value);
+                setState(() {});
+              },
+              decoration: InputDecoration(
+                hintText: l.searchTrucksHint,
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          _onSearchChanged('');
+                          setState(() {});
+                        },
+                      ),
+              ),
+            ),
+          ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async => ref.invalidate(listingsProvider(_mineOnly)),
@@ -271,7 +319,10 @@ class _TruckFilterSheetState extends ConsumerState<_TruckFilterSheet> {
               children: [
                 for (final e in {
                   'soonest': l.sortPickupSoonest,
-                  'capacity': l.filterMinCapacity,
+                  // The API sorts free_capacity_kg DESC. This chip carried the
+                  // *filter's* label — "minimum capacity" — so it read as the
+                  // opposite of what it does, and duplicated the field above.
+                  'capacity': l.sortCapacityDesc,
                   'price': l.sortBudgetAsc,
                   'newest': l.sortNewest,
                 }.entries)
