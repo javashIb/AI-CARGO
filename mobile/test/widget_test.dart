@@ -408,4 +408,62 @@ void main() {
       expect(Labels.vehicleType(context, null), 'Boshqa');
     });
   });
+
+  group('Profile rows by role', () {
+    AppUser withRoles(List<String> roles) => AppUser.fromJson({
+          'id': 'u1',
+          'phone': '+998900000000',
+          'full_name': 'Test',
+          'roles': roles,
+          'locale': 'uz',
+          'rating': 5,
+          'completed_trips': 0,
+          'verification_status': 'DRAFT',
+        });
+
+    test('only a driver is offered verification and a fleet', () {
+      // Both rows lead to screens built around a driving licence and a truck.
+      // A shipper or a logistician following either one reaches a dead end.
+      for (final roles in const [
+        ['SHIPPER'],
+        ['LOGISTICIAN'],
+        ['BUYER'],
+      ]) {
+        expect(withRoles(roles).hasRole('CARRIER'), isFalse, reason: '$roles');
+      }
+      expect(withRoles(['CARRIER']).hasRole('CARRIER'), isTrue);
+      expect(withRoles(['SHIPPER', 'CARRIER']).hasRole('CARRIER'), isTrue);
+    });
+  });
+
+  group('Session restore', () {
+    /// The rule restore() applies: only a server that refuses the token ends
+    /// the session. Anything else and we simply could not ask.
+    bool clearsTokens(Object error) =>
+        error is! ApiException || error.isUnauthenticated;
+
+    test('a refused token ends the session', () {
+      for (final code in const [
+        'NOT_AUTHENTICATED',
+        'TOKEN_EXPIRED',
+      ]) {
+        expect(clearsTokens(ApiException(code: code, message: '', statusCode: 401)),
+            isTrue,
+            reason: code);
+      }
+    });
+
+    test('an unreachable server keeps it', () {
+      // Opening the app in a tunnel used to discard a good token and send the
+      // driver back through an OTP to get in again.
+      for (final code in const ['NETWORK_ERROR', 'TIMEOUT']) {
+        expect(clearsTokens(ApiException(code: code, message: '')), isFalse,
+            reason: code);
+      }
+      expect(
+          clearsTokens(
+              const ApiException(code: 'INTERNAL_ERROR', message: '', statusCode: 500)),
+          isFalse);
+    });
+  });
 }

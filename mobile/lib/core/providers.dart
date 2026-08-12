@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'data/repositories.dart';
 import 'models/models.dart';
 import 'network/api_client.dart';
+import 'network/api_exception.dart';
 import 'storage/token_store.dart';
 
 // --------------------------------------------------------------------------
@@ -128,8 +129,14 @@ class AuthController extends StateNotifier<AuthState> {
   /// Decide, at launch, whether there is a usable session.
   ///
   /// A stored token is not proof of one: it may have been revoked, or the
-  /// account deactivated. The token is exchanged for the live user, and any
-  /// failure drops cleanly to guest rather than to a broken signed-in state.
+  /// account deactivated. So it is exchanged for the live user, and a server
+  /// that rejects it ends the session.
+  ///
+  /// A failure to *reach* the server is a different thing entirely, and used
+  /// to be treated the same: opening the app in a tunnel discarded a perfectly
+  /// good token and made the driver re-request an OTP to get back in. The
+  /// tokens are now kept unless the server actually refused them, so the next
+  /// launch with signal restores the session silently.
   Future<void> restore() async {
     final onboarded = await _tokens.hasOnboarded();
     final token = await _tokens.readAccessToken();
@@ -141,8 +148,10 @@ class AuthController extends StateNotifier<AuthState> {
       final user = await _repository.me();
       state = AuthState(
           mode: SessionMode.authenticated, user: user, onboarded: onboarded);
-    } catch (_) {
-      await _tokens.clearTokens();
+    } catch (error) {
+      if (error is! ApiException || error.isUnauthenticated) {
+        await _tokens.clearTokens();
+      }
       state = AuthState(mode: SessionMode.guest, onboarded: onboarded);
     }
   }

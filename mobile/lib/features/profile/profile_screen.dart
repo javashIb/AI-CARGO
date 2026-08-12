@@ -40,15 +40,20 @@ class ProfileScreen extends ConsumerWidget {
           const _LanguageCard(),
           if (user != null) ...[
             const SizedBox(height: 20),
-            _Tile(
-              icon: Icons.verified_user_outlined,
-              label: l.profileVerification,
-              trailing: StatusPill(
-                label: Labels.verification(context, user.verificationStatus),
-                tone: Labels.verificationTone(user.verificationStatus),
+            // Verification is a driver's business: the documents are a driving
+            // licence and a truck's papers. A shipper or a logistician has
+            // neither, and following this row landed them on a screen asking
+            // for both, with a submit button that could never enable.
+            if (user.hasRole('CARRIER'))
+              _Tile(
+                icon: Icons.verified_user_outlined,
+                label: l.profileVerification,
+                trailing: StatusPill(
+                  label: Labels.verification(context, user.verificationStatus),
+                  tone: Labels.verificationTone(user.verificationStatus),
+                ),
+                onTap: () => context.push('/verification'),
               ),
-              onTap: () => context.push('/verification'),
-            ),
             if (user.hasRole('CARRIER'))
               _Tile(
                 icon: Icons.local_shipping_outlined,
