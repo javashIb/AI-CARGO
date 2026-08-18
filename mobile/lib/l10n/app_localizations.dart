@@ -1317,6 +1317,18 @@ abstract class L {
   /// **'Yuk joylandi'**
   String get loadPosted;
 
+  /// No description provided for @loadEdit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yukni tahrirlash'**
+  String get loadEdit;
+
+  /// No description provided for @loadUpdated.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yuk yangilandi'**
+  String get loadUpdated;
+
   /// No description provided for @loadDistance.
   ///
   /// In uz, this message translates to:

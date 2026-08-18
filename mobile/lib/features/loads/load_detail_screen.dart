@@ -12,12 +12,6 @@ import '../../l10n/app_localizations.dart';
 import '../../shared/widgets.dart';
 import '../map/route_map.dart';
 
-final _loadProvider =
-    FutureProvider.autoDispose.family<CargoLoad, String>((ref, id) async {
-  final auth = ref.watch(authProvider);
-  return ref.watch(loadsRepositoryProvider).byId(id, authenticated: auth.isAuthenticated);
-});
-
 /// One load in full, with its route on the map and — for an approved driver
 /// with a truck — the button to bid on it.
 class LoadDetailScreen extends ConsumerWidget {
@@ -28,14 +22,14 @@ class LoadDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
-    final load = ref.watch(_loadProvider(loadId));
+    final load = ref.watch(loadDetailProvider(loadId));
 
     return Scaffold(
       appBar: AppBar(title: Text(l.loadsTitle)),
       body: load.when(
         loading: () => const SkeletonList(count: 3, height: 120),
         error: (error, _) =>
-            ErrorView(error: error, onRetry: () => ref.invalidate(_loadProvider(loadId))),
+            ErrorView(error: error, onRetry: () => ref.invalidate(loadDetailProvider(loadId))),
         data: (data) => _Body(load: data),
       ),
     );
@@ -156,6 +150,15 @@ class _Body extends ConsumerWidget {
                 )
               else if (isDriver && load.status == 'OPEN')
                 _BidButton(load: load),
+              if (isOwner && load.status == 'OPEN') ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      context.push('/loads/${load.id}/edit', extra: load),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text(l.loadEdit),
+                ),
+              ],
               if (canBroker && load.status == 'OPEN') ...[
                 const SizedBox(height: 12),
                 OutlinedButton.icon(

@@ -221,6 +221,12 @@ class LoadsRepository {
   /// Accept an offer. The server does this atomically — trip created, load
   /// MATCHED, vehicle EN_ROUTE, sibling bids rejected — so there is no partial
   /// state for the app to reconcile.
+  /// Correct a load already posted. Partial: only what is sent is touched.
+  Future<CargoLoad> update(String id, Map<String, dynamic> body) async {
+    final json = await _api.patch<Map<String, dynamic>>('/loads/$id', body: body);
+    return CargoLoad.fromJson(json);
+  }
+
   /// Run the matching engine for a load and return the ranked result.
   ///
   /// POST rather than GET: this executes the engine and persists the ranking,

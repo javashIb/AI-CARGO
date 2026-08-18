@@ -653,6 +653,12 @@ class LUz extends L {
   String get loadPosted => 'Yuk joylandi';
 
   @override
+  String get loadEdit => 'Yukni tahrirlash';
+
+  @override
+  String get loadUpdated => 'Yuk yangilandi';
+
+  @override
   String loadDistance(String km) {
     return '$km km';
   }

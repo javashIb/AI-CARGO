@@ -203,6 +203,8 @@
   "loadBodyType": "Требуемый тип кузова",
   "loadBodyAny": "Не важно",
   "loadPosted": "Груз размещён",
+  "loadEdit": "Редактировать груз",
+  "loadUpdated": "Груз обновлён",
   "loadDistance": "{km} км",
   "loadApply": "Откликнуться",
   "loadApplyPrice": "Ваша цена",

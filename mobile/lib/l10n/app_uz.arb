@@ -240,6 +240,8 @@
   "loadBodyType": "Kerakli kuzov turi",
   "loadBodyAny": "Farqi yo'q",
   "loadPosted": "Yuk joylandi",
+  "loadEdit": "Yukni tahrirlash",
+  "loadUpdated": "Yuk yangilandi",
   "loadDistance": "{km} km",
   "@loadDistance": {
     "placeholders": {

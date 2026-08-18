@@ -145,6 +145,8 @@ class CargoLoad {
     this.pickupFrom,
     this.pickupUntil,
     this.deliverBy,
+    this.pickupAddress,
+    this.dropoffAddress,
     this.shipperName,
     this.shipperId,
     this.matchCount = 0,
@@ -170,6 +172,8 @@ class CargoLoad {
   final DateTime? pickupFrom;
   final DateTime? pickupUntil;
   final DateTime? deliverBy;
+  final String? pickupAddress;
+  final String? dropoffAddress;
   final String? shipperName;
   final String? shipperId;
   final int matchCount;
@@ -205,6 +209,8 @@ class CargoLoad {
         pickupFrom: _toDate(json['pickup_from']),
         pickupUntil: _toDate(json['pickup_until']),
         deliverBy: _toDate(json['deliver_by']),
+        pickupAddress: json['pickup_address']?.toString(),
+        dropoffAddress: json['dropoff_address']?.toString(),
         shipperName: json['shipper_name']?.toString(),
         shipperId: json['shipper_id']?.toString(),
         matchCount: _toInt(json['match_count']),

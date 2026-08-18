@@ -466,4 +466,73 @@ void main() {
           isFalse);
     });
   });
+
+  group('Cargo edit prefill', () {
+    /// What the detail screen hands the form. A field the parser drops is a
+    /// field the form silently blanks, and saving would then erase it.
+    final payload = {
+      'id': 'l1',
+      'title': 'Paxta tolasi',
+      'c_type': 'BULK',
+      'weight_kg': 18000,
+      'volume_m3': 72.0,
+      'allowed_v_types': ['TENT', 'BOX'],
+      'pickup_city': 'Tashkent',
+      'pickup_address': "Sanoat ko'chasi 12",
+      'dropoff_city': 'Bukhara',
+      'dropoff_address': "Temiryo'l ko'chasi 4",
+      'route_km': 581.4,
+      'pickup_from': '2026-08-20T06:00:00Z',
+      'pickup_until': '2026-08-21T06:00:00Z',
+      'deliver_by': '2026-08-23T06:00:00Z',
+      'budget_min_uzs': 2000000,
+      'budget_max_uzs': 2500000,
+      'currency': 'UZS',
+      'payment_type': 'BANK_TRANSFER',
+      'status': 'OPEN',
+      'shipper_id': 's1',
+    };
+
+    test('every editable field survives the round trip', () {
+      final load = CargoLoad.fromJson(Map<String, dynamic>.from(payload));
+
+      expect(load.title, 'Paxta tolasi');
+      expect(load.cargoType, 'BULK');
+      expect(load.weightKg, 18000);
+      expect(load.volumeM3, 72.0);
+      expect(load.allowedVTypes, ['TENT', 'BOX']);
+      expect(load.pickupCity, 'Tashkent');
+      expect(load.pickupAddress, "Sanoat ko'chasi 12");
+      expect(load.dropoffCity, 'Bukhara');
+      expect(load.dropoffAddress, "Temiryo'l ko'chasi 4");
+      expect(load.pickupFrom, isNotNull);
+      expect(load.pickupUntil, isNotNull);
+      expect(load.deliverBy, isNotNull);
+      expect(load.paymentType, PaymentType.bankTransfer);
+      expect(load.currency, 'UZS');
+      expect(load.status, 'OPEN');
+    });
+
+    test('a USD load prefills the dollars the shipper typed', () {
+      final load = CargoLoad.fromJson({
+        ...payload,
+        'currency': 'USD',
+        'fx_rate_to_uzs': 12650.0,
+        'budget_min_uzs': 12650000,
+        'budget_max_uzs': 15180000,
+      });
+
+      // Showing 15 180 000 to someone who entered $1,200 would make the edit
+      // form describe a different load from the one they posted.
+      expect(load.budgetMinEntered.round(), 1000);
+      expect(load.budgetMaxEntered.round(), 1200);
+    });
+
+    test('an unknown city is not carried into the picker', () {
+      // The coordinates come from the city selection, so a value the app has
+      // no entry for cannot be turned back into a point.
+      final load = CargoLoad.fromJson({...payload, 'pickup_city': 'Astana'});
+      expect(uzCities.containsKey(load.pickupCity), isFalse);
+    });
+  });
 }

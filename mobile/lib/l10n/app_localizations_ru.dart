@@ -648,6 +648,12 @@ class LRu extends L {
   String get loadPosted => 'Груз размещён';
 
   @override
+  String get loadEdit => 'Редактировать груз';
+
+  @override
+  String get loadUpdated => 'Груз обновлён';
+
+  @override
   String loadDistance(String km) {
     return '$km км';
   }

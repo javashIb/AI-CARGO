@@ -10,6 +10,7 @@ import 'features/listings/listing_detail_screen.dart';
 import 'features/listings/listing_form_screen.dart';
 import 'features/listings/listings_screen.dart';
 import 'features/loads/load_detail_screen.dart';
+import 'core/models/models.dart';
 import 'features/loads/load_form_screen.dart';
 import 'features/matches/matches_screen.dart';
 import 'features/notifications/notifications_screen.dart';
@@ -87,6 +88,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/loads/new',
         builder: (_, __) => const LoadFormScreen(),
+      ),
+      GoRoute(
+        path: '/loads/:id/edit',
+        // The load travels with the navigation: the detail screen already has
+        // it, and refetching would blank the form for a beat on a slow link.
+        builder: (_, state) => LoadFormScreen(load: state.extra as CargoLoad?),
       ),
       GoRoute(
         path: '/loads/:id/matches',

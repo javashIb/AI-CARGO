@@ -645,6 +645,12 @@ class LEn extends L {
   String get loadPosted => 'Cargo posted';
 
   @override
+  String get loadEdit => 'Edit cargo';
+
+  @override
+  String get loadUpdated => 'Cargo updated';
+
+  @override
   String loadDistance(String km) {
     return '$km km';
   }

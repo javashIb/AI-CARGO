@@ -9,13 +9,22 @@ import '../../core/theme/app_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets.dart';
 
-/// Post a load. The shipper's one creative act in the product.
+/// Post a load, or correct one already posted.
+///
+/// One form for both: the fields, validators and pickers are identical, and a
+/// second screen would be the same code drifting apart. Passing [load] turns
+/// it into an edit — prefilled, PATCHing instead of POSTing.
 ///
 /// Cities are picked from the real list rather than typed, because the
 /// coordinates come from the selection — a free-text city would leave the
 /// backend unable to compute route_km, which every match depends on.
 class LoadFormScreen extends ConsumerStatefulWidget {
-  const LoadFormScreen({super.key});
+  const LoadFormScreen({super.key, this.load});
+
+  /// The load being corrected, or null when posting a new one.
+  final CargoLoad? load;
+
+  bool get isEditing => load != null;
 
   @override
   ConsumerState<LoadFormScreen> createState() => _LoadFormScreenState();
@@ -46,6 +55,37 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    final load = widget.load;
+    if (load == null) return;
+
+    _title.text = load.title;
+    _weight.text = '${load.weightKg}';
+    _volume.text = load.volumeM3.toString();
+    _pickupAddress.text = load.pickupAddress ?? '';
+    _dropoffAddress.text = load.dropoffAddress ?? '';
+    // The figures the shipper typed, not the so'm the server derived: showing
+    // 12 650 000 to someone who entered $1,000 would be a different load.
+    _budgetMin.text = load.budgetMinEntered.round().toString();
+    _budgetMax.text = load.budgetMaxEntered.round().toString();
+
+    // A city the app does not know cannot be turned back into coordinates, so
+    // fall back rather than crash the dropdown on an unrecognised value.
+    _pickupCity =
+        uzCities.containsKey(load.pickupCity) ? load.pickupCity : _pickupCity;
+    _dropoffCity =
+        uzCities.containsKey(load.dropoffCity) ? load.dropoffCity : _dropoffCity;
+    _cargoType = load.cargoType;
+    _currency = load.currency;
+    _paymentType = load.paymentType;
+    _bodyTypes.addAll(load.allowedVTypes);
+    _pickupFrom = load.pickupFrom ?? _pickupFrom;
+    _pickupUntil = load.pickupUntil ?? _pickupUntil;
+    _deliverBy = load.deliverBy ?? _deliverBy;
+  }
+
+  @override
   void dispose() {
     for (final controller in [
       _title,
@@ -74,7 +114,7 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
 
     setState(() => _busy = true);
     try {
-      await ref.read(loadsRepositoryProvider).create({
+      final body = {
         'title': _title.text.trim(),
         'c_type': _cargoType,
         'payment_type': _paymentType.wire,
@@ -96,11 +136,25 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
         'budget_min': int.parse(_budgetMin.text.replaceAll(RegExp(r'\D'), '')),
         'budget_max': int.parse(_budgetMax.text.replaceAll(RegExp(r'\D'), '')),
         'currency': _currency,
-      });
+      };
+
+      final repository = ref.read(loadsRepositoryProvider);
+      final editing = widget.load;
+      if (editing != null) {
+        await repository.update(editing.id, body);
+      } else {
+        await repository.create(body);
+      }
+
       if (!mounted) return;
       ref.invalidate(myLoadsProvider);
       ref.invalidate(loadsProvider);
-      showSuccess(context, l.loadPosted);
+      if (editing != null) {
+        // The detail screen the user came from is showing the old values.
+        ref.invalidate(loadDetailProvider(editing.id));
+        ref.invalidate(loadMatchesProvider(editing.id));
+      }
+      showSuccess(context, editing != null ? l.loadUpdated : l.loadPosted);
       context.pop();
     } catch (error) {
       if (mounted) showApiError(context, error);
@@ -114,7 +168,7 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
     final l = L.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l.loadPost)),
+      appBar: AppBar(title: Text(widget.isEditing ? l.loadEdit : l.loadPost)),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -304,7 +358,9 @@ class _LoadFormScreenState extends ConsumerState<LoadFormScreen> {
                       width: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Text(l.actionSubmit),
+                  // "Submit" is for a new posting; correcting one already in
+                  // the market is a save.
+                  : Text(widget.isEditing ? l.actionSave : l.actionSubmit),
             ),
           ],
         ),

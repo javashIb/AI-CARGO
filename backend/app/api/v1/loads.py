@@ -11,9 +11,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 
-from app.api.deps import DbSession, OptionalUser, require_roles
+from app.api.deps import CurrentUser, DbSession, OptionalUser, require_roles
 from app.api.examples import in_hours
-from app.errors import NotFoundError
+from app.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.matching.geo import road_km
 from app.models.enums import (
     CargoType,
@@ -106,6 +106,52 @@ class LoadCreateIn(BaseModel):
         return self
 
 
+
+class LoadUpdateIn(BaseModel):
+    """A partial edit of a load the shipper has already posted.
+
+    Every field is optional and only what is sent is touched, matching
+    `PATCH /me`. Ownership, status and `route_km` are deliberately absent:
+    the first two are not the shipper's to move, and the third is derived
+    from the coordinates below.
+    """
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"weight_kg": 17000, "budget_max": 2800000}]
+        }
+    )
+
+    title: str | None = Field(default=None, min_length=3, max_length=200)
+    description: str | None = None
+    c_type: CargoType | None = None
+    weight_kg: int | None = Field(default=None, gt=0, le=60_000)
+    volume_m3: float | None = Field(default=None, gt=0, le=200)
+    allowed_v_types: list[VehicleType] | None = None
+    requires_adr: bool | None = None
+    adr_class: str | None = Field(default=None, max_length=8)
+    temp_min_c: int | None = None
+    temp_max_c: int | None = None
+
+    pickup: GeoPoint | None = None
+    pickup_address: str | None = Field(default=None, min_length=3, max_length=300)
+    pickup_city: str | None = Field(default=None, min_length=2, max_length=80)
+    dropoff: GeoPoint | None = None
+    dropoff_address: str | None = Field(default=None, min_length=3, max_length=300)
+    dropoff_city: str | None = Field(default=None, min_length=2, max_length=80)
+
+    pickup_from: datetime | None = None
+    pickup_until: datetime | None = None
+    deliver_by: datetime | None = None
+
+    budget_min_uzs: int | None = Field(default=None, gt=0)
+    budget_max_uzs: int | None = Field(default=None, gt=0)
+    budget_min: float | None = Field(default=None, gt=0)
+    budget_max: float | None = Field(default=None, gt=0)
+    currency: CurrencyCode | None = None
+    payment_type: PaymentType | None = None
+
+
 def _serialize_load(row: Any) -> dict[str, Any]:
     return {
         "id": str(row["id"]),
@@ -185,8 +231,6 @@ async def create_load(
 
     assert budget_min is not None and budget_max is not None
     if budget_max < budget_min:
-        from app.errors import AppError
-
         raise AppError(
             "Maksimal byudjet minimaldan kichik bo'lishi mumkin emas",
             code="BUDGET_RANGE_INVALID",
@@ -414,6 +458,173 @@ async def get_load(load_id: uuid.UUID, session: DbSession) -> dict[str, Any]:
     if row is None:
         raise NotFoundError(f"Load {load_id} does not exist", code="LOAD_NOT_FOUND")
     return _serialize_load(row)
+
+
+@router.patch(
+    "/loads/{load_id}",
+    tags=["loads"],
+    summary="Edit a load that is still open",
+    description=(
+        "Partial update, owner only. A load stops being editable once it is "
+        "matched: a carrier has agreed to move *those* goods on *those* dates, "
+        "and changing them afterwards is a different job, not an edit."
+    ),
+)
+async def update_load(
+    load_id: uuid.UUID,
+    payload: LoadUpdateIn,
+    session: DbSession,
+    user: CurrentUser,
+) -> dict[str, Any]:
+    current = (
+        await session.execute(
+            text(
+                """
+                SELECT shipper_id, status::text AS status, currency::text AS currency,
+                       ST_Y(pickup_location::geometry)  AS pickup_lat,
+                       ST_X(pickup_location::geometry)  AS pickup_lng,
+                       ST_Y(dropoff_location::geometry) AS dropoff_lat,
+                       ST_X(dropoff_location::geometry) AS dropoff_lng,
+                       pickup_from, pickup_until, deliver_by,
+                       budget_min_uzs, budget_max_uzs
+                  FROM cargo_loads WHERE id = :id
+                """
+            ),
+            {"id": load_id},
+        )
+    ).mappings().first()
+
+    if current is None:
+        raise NotFoundError(f"Load {load_id} does not exist", code="LOAD_NOT_FOUND")
+    if current["shipper_id"] != user.id:
+        raise ForbiddenError(
+            "Bu yuk sizga tegishli emas", code="NOT_LOAD_OWNER"
+        )
+    if current["status"] != "OPEN":
+        raise ConflictError(
+            f"Load is {current['status']}, no longer editable", code="LOAD_NOT_OPEN"
+        )
+
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        return await get_load(load_id, session)
+
+    sets: list[str] = []
+    params: dict[str, Any] = {"id": load_id}
+
+    for field in (
+        "title",
+        "description",
+        "weight_kg",
+        "volume_m3",
+        "requires_adr",
+        "adr_class",
+        "temp_min_c",
+        "temp_max_c",
+        "pickup_address",
+        "pickup_city",
+        "dropoff_address",
+        "dropoff_city",
+        "pickup_from",
+        "pickup_until",
+        "deliver_by",
+    ):
+        if field in changes:
+            sets.append(f"{field} = :{field}")
+            params[field] = changes[field]
+
+    if "c_type" in changes:
+        sets.append("c_type = CAST(:c_type AS cargo_type)")
+        params["c_type"] = payload.c_type.value if payload.c_type else None
+    if "payment_type" in changes:
+        sets.append("payment_type = CAST(:payment_type AS payment_type)")
+        params["payment_type"] = (
+            payload.payment_type.value if payload.payment_type else None
+        )
+    if "allowed_v_types" in changes:
+        sets.append("allowed_v_types = CAST(:allowed_v_types AS vehicle_type[])")
+        params["allowed_v_types"] = [t.value for t in (payload.allowed_v_types or [])]
+
+    # Either endpoint moving invalidates the cached distance, so recompute from
+    # whichever coordinates the load will end up with.
+    if payload.pickup is not None or payload.dropoff is not None:
+        pickup = (
+            (payload.pickup.lat, payload.pickup.lng)
+            if payload.pickup is not None
+            else (current["pickup_lat"], current["pickup_lng"])
+        )
+        dropoff = (
+            (payload.dropoff.lat, payload.dropoff.lng)
+            if payload.dropoff is not None
+            else (current["dropoff_lat"], current["dropoff_lng"])
+        )
+        if payload.pickup is not None:
+            sets.append("pickup_location = ST_GeogFromText(:pickup_wkt)")
+            params["pickup_wkt"] = f"SRID=4326;{payload.pickup.to_wkt()}"
+        if payload.dropoff is not None:
+            sets.append("dropoff_location = ST_GeogFromText(:dropoff_wkt)")
+            params["dropoff_wkt"] = f"SRID=4326;{payload.dropoff.to_wkt()}"
+        sets.append("route_km = :route_km")
+        params["route_km"] = round(road_km(pickup, dropoff), 2)
+
+    # The budget is stored in so'm whatever the shipper typed, so a change to
+    # either the amount or the currency has to go back through conversion.
+    currency = payload.currency or CurrencyCode(current["currency"])
+    budget_min = current["budget_min_uzs"]
+    budget_max = current["budget_max_uzs"]
+    fx: Decimal | None = None
+
+    if payload.budget_min is not None:
+        budget_min, fx = await to_uzs(session, payload.budget_min, currency)
+    elif payload.budget_min_uzs is not None:
+        budget_min, fx = payload.budget_min_uzs, Decimal(1)
+    if payload.budget_max is not None:
+        budget_max, fx = await to_uzs(session, payload.budget_max, currency)
+    elif payload.budget_max_uzs is not None:
+        budget_max = payload.budget_max_uzs
+        fx = fx if fx is not None else Decimal(1)
+
+    if fx is not None or "currency" in changes:
+        if budget_max < budget_min:
+            raise AppError(
+                "Maksimal byudjet minimaldan kichik bo'lishi mumkin emas",
+                code="BUDGET_RANGE_INVALID",
+                field="budget_max",
+            )
+        sets.append("budget_min_uzs = :budget_min_uzs")
+        sets.append("budget_max_uzs = :budget_max_uzs")
+        sets.append("currency = CAST(:currency AS currency_code)")
+        params["budget_min_uzs"] = budget_min
+        params["budget_max_uzs"] = budget_max
+        params["currency"] = currency.value
+        if fx is not None:
+            sets.append("fx_rate_to_uzs = :fx")
+            params["fx"] = fx
+
+    # The window has to stay orderable whichever end the shipper moved, and
+    # saying so here beats surfacing a CHECK violation as a 500.
+    window_from = changes.get("pickup_from", current["pickup_from"])
+    window_until = changes.get("pickup_until", current["pickup_until"])
+    window_deliver = changes.get("deliver_by", current["deliver_by"])
+    if not (window_from <= window_until <= window_deliver):
+        raise AppError(
+            "Yuklash va yetkazish sanalari ketma-ket bo'lishi kerak",
+            code="WINDOW_INVALID",
+            field="pickup_until",
+        )
+
+    if sets:
+        await session.execute(
+            text(f"UPDATE cargo_loads SET {', '.join(sets)} WHERE id = :id"), params
+        )
+        # A ranking computed against the old weight, dates or trailer type is
+        # not a ranking of this load any more.
+        await session.execute(
+            text("DELETE FROM matches WHERE load_id = :id"), {"id": load_id}
+        )
+        await session.commit()
+
+    return await get_load(load_id, session)
 
 
 @router.get(

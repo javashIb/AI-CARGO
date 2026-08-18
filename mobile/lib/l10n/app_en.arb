@@ -203,6 +203,8 @@
   "loadBodyType": "Required body type",
   "loadBodyAny": "Any",
   "loadPosted": "Cargo posted",
+  "loadEdit": "Edit cargo",
+  "loadUpdated": "Cargo updated",
   "loadDistance": "{km} km",
   "loadApply": "Place a bid",
   "loadApplyPrice": "Your price",
