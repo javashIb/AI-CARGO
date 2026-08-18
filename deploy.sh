@@ -29,6 +29,23 @@ if [[ "$JWT_SECRET" == "dev-secret-change-in-production" ]]; then
   exit 1
 fi
 
+# Demo mode is a deliberate stage setting, so it is allowed — but never by
+# accident. Leaving it unset now means it is off.
+if [[ "${DEMO_MODE:-false}" == "true" ]]; then
+  echo "warning: DEMO_MODE=true — the OTP is 000000, /auth/demo signs in as" >&2
+  echo "         any seeded persona, and /demo/reset will wipe the database" >&2
+  echo "         without authentication. Correct for a stage demo only." >&2
+  read -r -p "         Continue? [y/N] " confirm
+  [[ "$confirm" == "y" || "$confirm" == "Y" ]] || exit 1
+fi
+
+if [[ -z "${TELEGRAM_GATEWAY_TOKEN:-}" && "${DEMO_MODE:-false}" != "true" ]]; then
+  echo "error: TELEGRAM_GATEWAY_TOKEN is not set and DEMO_MODE is off, so no" >&2
+  echo "       one-time code can be delivered and nobody can sign in." >&2
+  echo "       Get one at gatewayapi.telegram.org -> Account -> API token." >&2
+  exit 1
+fi
+
 echo "==> building"
 $COMPOSE build
 

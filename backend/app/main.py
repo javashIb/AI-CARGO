@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -17,10 +18,17 @@ from app.config import settings
 from app.db import database_host, dispose_engine, engine
 from app.errors import register_exception_handlers
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Own the lifetime of process-wide resources."""
+    # Say plainly, once, what is unsafe about this deployment. Anything that
+    # only shows up as odd behaviour three weeks later should have been an
+    # error line on the first boot.
+    for problem in settings.safety_warnings():
+        logger.error("INSECURE CONFIGURATION: %s", problem)
     yield
     await dispose_engine()
 
@@ -35,16 +43,23 @@ def create_app() -> FastAPI:
             "Matches cargo loads to trucks, prioritising backhaul so trucks stop "
             "driving home empty."
         ),
-        docs_url="/docs",
-        redoc_url="/redoc",
-        openapi_url="/openapi.json",
+        # The schema names every route, every field and every error code. That
+        # is a gift while building and an inventory for anyone probing a
+        # deployment, so it follows DEBUG rather than being always on.
+        docs_url="/docs" if settings.debug else None,
+        redoc_url="/redoc" if settings.debug else None,
+        openapi_url="/openapi.json" if settings.debug else None,
         lifespan=lifespan,
     )
 
+    # A wildcard origin and credentialed requests are mutually exclusive: the
+    # browser rejects the pair, so allowing it here only produces a CORS error
+    # at the worst possible moment. Drop credentials rather than the origins.
+    allow_any_origin = "*" in settings.cors_origin_list
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
-        allow_credentials=True,
+        allow_credentials=not allow_any_origin,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -101,10 +116,16 @@ def create_app() -> FastAPI:
         if not healthy:
             response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
 
+        # Surfaced here as well as in the log because this is the one endpoint
+        # someone checks after a deploy.
+        warnings = settings.safety_warnings()
+
         return {
             "status": "ok" if healthy else "degraded",
             "demo_mode": settings.demo_mode,
+            "debug": settings.debug,
             "serverless": settings.serverless,
+            "insecure_configuration": warnings,
             # Host only, never credentials. If this reads "postgres:5432" in a
             # deployment, DATABASE_URL was never set and the app fell back to
             # the compose default — which is the single most common cause of a

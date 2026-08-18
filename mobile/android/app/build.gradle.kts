@@ -1,7 +1,29 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Upload-key material, kept out of the repository. `android/.gitignore` already
+// excludes key.properties and every *.jks/*.keystore, so the file below exists
+// only on the machine that signs releases.
+//
+// Create it once (the keystore password is yours alone — losing it means no
+// further update to this listing can ever be published):
+//
+//   keytool -genkey -v -keystore ~/ai-cargo-upload.jks \
+//           -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+//
+//   android/key.properties:
+//     storeFile=/Users/you/ai-cargo-upload.jks
+//     storePassword=...
+//     keyAlias=upload
+//     keyPassword=...
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
 }
 
 android {
@@ -25,11 +47,31 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            // Only configured when key.properties is present. Without it the
+            // block stays empty and the release build falls back to the debug
+            // key below, so a checkout with no key material still builds.
+            keystoreProperties.getProperty("storeFile")?.let {
+                storeFile = file(it)
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Signed with the upload key when one is configured. The debug
+            // fallback keeps `flutter run --release` working on a machine that
+            // has no key material — but Play rejects a debug-signed upload, so
+            // a real release needs android/key.properties.
+            signingConfig = if (keystoreProperties.getProperty("storeFile") != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

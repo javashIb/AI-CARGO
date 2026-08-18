@@ -38,10 +38,27 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET}
-      DEMO_MODE: ${DEMO_MODE:-true}
+      # Off unless the stage demo is explicitly asked for: with it on, the OTP
+      # is 000000, /auth/demo signs in as any persona, and /demo/reset wipes
+      # the database without authentication.
+      DEMO_MODE: ${DEMO_MODE:-false}
       DEBUG: "false"
       CORS_ORIGINS: https://${DOMAIN}
       SENTRY_DSN: ${SENTRY_DSN:-}
+      # Without these the container silently runs with no OTP delivery and
+      # writes documents to a layer that is discarded on the next deploy.
+      TELEGRAM_GATEWAY_TOKEN: ${TELEGRAM_GATEWAY_TOKEN:-}
+      TELEGRAM_SENDER_USERNAME: ${TELEGRAM_SENDER_USERNAME:-}
+      TELEGRAM_CODE_TTL_SECONDS: ${TELEGRAM_CODE_TTL_SECONDS:-300}
+      BLOB_READ_WRITE_TOKEN: ${BLOB_READ_WRITE_TOKEN:-}
+      UPLOAD_DIR: var/uploads
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-8388608}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://${DOMAIN}}
+    volumes:
+      # Driver licences and vehicle papers. On a container layer they would be
+      # gone the first time the image is rebuilt, taking every pending
+      # verification with them.
+      - uploads:/app/var/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -98,5 +115,6 @@ services:
 
 volumes:
   pgdata:
+  uploads:
   caddy_data:
   caddy_config:

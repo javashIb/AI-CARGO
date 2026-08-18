@@ -25,7 +25,11 @@ class Settings(BaseSettings):
     # --- core ---
     app_name: str = "YUKAI API"
     api_v1_prefix: str = "/api/v1"
-    debug: bool = True
+    #: Off unless asked for. `debug` decides whether the refresh cookie is
+    #: marked Secure, whether a 500 carries the exception text, and whether an
+    #: OTP is written to the log — so defaulting it to true meant a deployment
+    #: that simply never set it got the unsafe answer to all three.
+    debug: bool = False
 
     # --- infrastructure ---
     database_url: str = "postgresql+asyncpg://yukai:yukai@postgres:5432/yukai"
@@ -79,8 +83,12 @@ class Settings(BaseSettings):
     public_base_url: str = ""
 
     # --- demo ---
-    # When true the OTP is always 000000 and is returned in the response body.
-    demo_mode: bool = True
+    #: When true the OTP is always 000000 and comes back in the response, the
+    #: one-click persona login works, and /demo/reset will truncate and reseed
+    #: the database without authentication. That is the right mode for a stage
+    #: demo and a total authentication bypass anywhere else, so it is off
+    #: unless explicitly switched on. Both compose files set it for dev.
+    demo_mode: bool = False
 
     # --- cors ---
     cors_origins: str = "http://localhost:3000"
@@ -89,6 +97,72 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         """CORS origins as a list; the env var is a comma-separated string."""
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def is_local_database(self) -> bool:
+        """True when the database is a container or a laptop, not a provider.
+
+        The distinction is what separates "developer machine" from "something
+        real is deployed here", and it is what the safety audit keys off.
+        """
+        from urllib.parse import urlparse
+
+        host = (urlparse(self.database_url).hostname or "").lower()
+        return host in {"localhost", "127.0.0.1", "::1", "postgres", "db", "database"}
+
+    @property
+    def looks_deployed(self) -> bool:
+        """A real deployment: serverless, or pointed at a managed database."""
+        return self.serverless or not self.is_local_database
+
+    def safety_warnings(self) -> list[str]:
+        """Settings that are unsafe for a deployment people can reach.
+
+        Returned rather than logged so the health endpoint can show them too:
+        the most common way to ship a misconfiguration is to never see it,
+        and a warning that only exists in a startup log nobody reads is the
+        same as no warning at all.
+        """
+        problems: list[str] = []
+        if not self.looks_deployed:
+            return problems
+
+        if self.demo_mode:
+            problems.append(
+                "DEMO_MODE is on: the OTP is always 000000 and returned in the "
+                "response, /auth/demo signs in as any seeded persona, and "
+                "/demo/reset truncates the database without authentication"
+            )
+        if self.debug:
+            problems.append(
+                "DEBUG is on: the refresh cookie is not marked Secure, 500s "
+                "carry the exception text, and OTP codes are written to the log"
+            )
+        if "*" in self.cors_origin_list:
+            problems.append(
+                "CORS_ORIGINS contains '*', which cannot be combined with "
+                "credentialed requests — name the web origin explicitly"
+            )
+        if self.cors_origin_list and all(
+            o.startswith("http://localhost") or o.startswith("http://127.0.0.1")
+            for o in self.cors_origin_list
+        ):
+            problems.append(
+                "CORS_ORIGINS still points only at localhost; the deployed web "
+                "app will be refused by the browser"
+            )
+        if self.serverless and not self.blob_read_write_token:
+            problems.append(
+                "No BLOB_READ_WRITE_TOKEN on a serverless host: uploaded "
+                "documents are written to a filesystem that disappears with "
+                "the invocation"
+            )
+        if not self.telegram_gateway_token and not self.demo_mode:
+            problems.append(
+                "No TELEGRAM_GATEWAY_TOKEN: one-time codes are generated but "
+                "never delivered, so nobody can sign in"
+            )
+        return problems
 
 
     def model_post_init(self, __context: object) -> None:
@@ -119,10 +193,33 @@ class Settings(BaseSettings):
         object.__setattr__(self, "database_url", url)
 
 
+#: The signing key shipped in the template. Anyone holding it can mint a token
+#: for any user, including an admin, so it may never reach a deployment.
+DEV_JWT_SECRET = "dev-secret-change-in-production"
+
+
+class InsecureConfiguration(RuntimeError):
+    """Raised when a deployment is configured in a way that cannot be allowed."""
+
+
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """Return the process-wide settings singleton."""
-    return Settings()
+    """Return the process-wide settings singleton.
+
+    Refuses to hand back settings that carry the development signing key into
+    a deployment. This is the one check that fails closed rather than warning:
+    every other unsafe setting degrades security, while a published signing key
+    hands out admin tokens to anyone who has read the repository.
+    """
+    resolved = Settings()
+    if resolved.looks_deployed and resolved.jwt_secret == DEV_JWT_SECRET:
+        raise InsecureConfiguration(
+            "JWT_SECRET is still the development default while pointing at a "
+            "deployed database. Anyone can forge a token for any account, "
+            "including an admin. Generate one and set it:\n"
+            "  openssl rand -hex 32"
+        )
+    return resolved
 
 
 settings = get_settings()
