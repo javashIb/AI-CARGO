@@ -1,6 +1,13 @@
 name: ai_cargo
 description: "AI-CARGO — AI freight marketplace for Uzbekistan"
 publish_to: "none"
+# <marketing version>+<versionCode>. Play rejects an upload whose versionCode
+# it has already seen, and the number can never go down — so the build number
+# after the "+" must be incremented for every upload, including a re-upload of
+# the same marketing version after a rejected review.
+#
+# Both halves flow into Gradle automatically (flutter.versionName /
+# flutter.versionCode); there is nothing to change under android/.
 version: 1.0.0+1
 
 environment:

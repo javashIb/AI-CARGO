@@ -1,5 +1,6 @@
 import 'package:ai_cargo/core/format.dart';
 import 'package:ai_cargo/core/models/models.dart';
+import 'package:ai_cargo/core/config/env.dart';
 import 'package:ai_cargo/core/labels.dart';
 import 'package:ai_cargo/core/network/api_exception.dart';
 import 'package:ai_cargo/l10n/app_localizations.dart';
@@ -533,6 +534,36 @@ void main() {
       // no entry for cannot be turned back into a point.
       final load = CargoLoad.fromJson({...payload, 'pickup_city': 'Astana'});
       expect(uzCities.containsKey(load.pickupCity), isFalse);
+    });
+  });
+
+  group('Env', () {
+    test('a build with no API_BASE_URL is not configured', () {
+      // These tests run with no --dart-define, which is exactly the shape of a
+      // release built without the flag. It must not silently resolve to some
+      // host someone typed in once.
+      expect(Env.isConfigured, isFalse);
+      expect(() => Env.apiBaseUrl, throwsStateError);
+    });
+
+    test('the error says how to fix it', () {
+      // A build-time misconfiguration cannot be corrected at runtime, so the
+      // message has to carry the command rather than just the complaint.
+      try {
+        Env.apiBaseUrl;
+        fail('expected a StateError');
+      } on StateError catch (error) {
+        expect(error.message, contains('API_BASE_URL'));
+        expect(error.message, contains('flutter build'));
+        expect(error.message, contains('USE_LOCAL_BACKEND'));
+      }
+    });
+
+    test('no preview host is compiled in', () {
+      // The old fallback pointed at whichever Vercel preview was live when it
+      // was written; a release without the flag shipped talking to it.
+      expect(Env.isConfigured, isFalse,
+          reason: 'a default here would make the build silently "work"');
     });
   });
 }

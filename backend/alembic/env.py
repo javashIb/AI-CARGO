@@ -6,18 +6,25 @@ import asyncio
 from logging.config import fileConfig
 from typing import Any
 
-from alembic import context
 from sqlalchemy import Connection, pool
-from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlalchemy.ext.asyncio import create_async_engine
 
+from alembic import context
 from app.config import settings
+from app.db import tls_connect_args
 from app.models.base import Base
 
 # Importing the model package registers every table on Base.metadata.
 import app.models  # noqa: F401  isort:skip
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.database_url)
+
+# Deliberately NOT written into the Alembic config: that goes through
+# configparser, which treats "%" as interpolation syntax, and a managed
+# provider's generated password routinely contains one percent-encoded
+# character. The URL would blow up with "invalid interpolation syntax" before
+# a single connection was attempted. It is handed straight to the engine
+# instead — see run_async_migrations.
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
@@ -61,11 +68,18 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 async def run_async_migrations() -> None:
-    """Open an async connection and run the migrations inside it."""
-    connectable = async_engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
+    """Open an async connection and run the migrations inside it.
+
+    Built directly rather than from the ini section so the URL never passes
+    through configparser, and so migrations inherit the same TLS decision the
+    application makes. Neon and Supabase refuse a plaintext connection, and
+    without this `alembic upgrade head` fails against exactly the database it
+    most needs to reach.
+    """
+    connectable = create_async_engine(
+        settings.database_url,
         poolclass=pool.NullPool,
+        connect_args=tls_connect_args(),
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

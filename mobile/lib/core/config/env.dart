@@ -2,20 +2,33 @@ import 'dart:io';
 
 /// Where the app finds the API.
 ///
-/// Overridable at build time so one codebase serves a simulator, a physical
-/// handset on the office wifi, and the store build:
+/// Supplied at build time, never guessed:
 ///
-///   flutter run --dart-define=API_BASE_URL=http://192.168.1.20:8000
-///   flutter build apk --dart-define=API_BASE_URL=https://ai-cargo.vercel.app
+///   flutter build appbundle --release \
+///     --dart-define=API_BASE_URL=https://api.your-domain.uz
+///
+///   flutter run --dart-define=USE_LOCAL_BACKEND=true
 class Env {
   const Env._();
 
+  /// The one production input. Everything else is a development convenience.
   static const String _override = String.fromEnvironment('API_BASE_URL');
 
-  /// Production host, used when nothing is passed at build time.
-  static const String _production = 'https://ai-cargo-gz52.vercel.app';
+  /// Point at a locally running backend. Off by default so a release build
+  /// cannot accidentally ship talking to a laptop.
+  static const bool kDebugBackend =
+      bool.fromEnvironment('USE_LOCAL_BACKEND', defaultValue: false);
+
+  /// True when this build knows where its API lives.
+  static bool get isConfigured => _override.isNotEmpty || kDebugBackend;
 
   /// The base URL for this build.
+  ///
+  /// There is deliberately no production default. A hardcoded host was worse
+  /// than no host: it pointed at whichever preview deployment happened to be
+  /// live when it was written, so a release built without the flag shipped
+  /// silently talking to a stranger's URL — and the failure surfaced as
+  /// "nothing loads" long after the build left the machine.
   ///
   /// The Android emulator reaches the host machine on 10.0.2.2, not localhost —
   /// localhost inside the emulator is the emulated device itself, and the
@@ -26,13 +39,14 @@ class Env {
     if (kDebugBackend) {
       return Platform.isAndroid ? 'http://10.0.2.2:8000' : 'http://localhost:8000';
     }
-    return _production;
+    throw StateError(
+      'No API_BASE_URL was compiled into this build. A release must be built '
+      'with the API it talks to:\n'
+      '  flutter build appbundle --release '
+      '--dart-define=API_BASE_URL=https://api.your-domain.uz\n'
+      'For a local backend instead: --dart-define=USE_LOCAL_BACKEND=true',
+    );
   }
-
-  /// Point at a locally running backend. Off by default so a release build
-  /// cannot accidentally ship talking to a laptop.
-  static const bool kDebugBackend =
-      bool.fromEnvironment('USE_LOCAL_BACKEND', defaultValue: false);
 
   static String get apiV1 => '$apiBaseUrl/api/v1';
 

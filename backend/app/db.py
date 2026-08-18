@@ -30,7 +30,7 @@ def database_host() -> str:
     return f"{parsed.hostname or '?'}:{parsed.port or 5432}"
 
 
-def _needs_tls() -> bool:
+def needs_tls() -> bool:
     """Managed Postgres requires TLS; a container on the compose network does not.
 
     This matters because provider URLs carry `?sslmode=require`, which asyncpg
@@ -39,6 +39,17 @@ def _needs_tls() -> bool:
     """
     host = (urlparse(settings.database_url).hostname or "").lower()
     return host not in LOCAL_HOSTS
+
+
+def tls_connect_args() -> dict[str, Any]:
+    """Connection arguments a managed provider needs, and a container does not.
+
+    Shared with `alembic/env.py`: migrations connect to the same database as
+    the app, so the two must not disagree about whether TLS is required —
+    Neon refuses a plaintext connection outright, which reads as an
+    unexplained timeout at exactly the moment you are trying to deploy.
+    """
+    return {"ssl": "require"} if needs_tls() else {}
 
 
 def _engine_options() -> dict[str, Any]:
@@ -57,9 +68,7 @@ def _engine_options() -> dict[str, Any]:
     DATABASE_URL at that and prepared-statement caching must be off, which
     `statement_cache_size=0` handles.
     """
-    connect_args: dict[str, Any] = {}
-    if _needs_tls():
-        connect_args["ssl"] = "require"
+    connect_args = tls_connect_args()
 
     if not settings.serverless:
         return {
