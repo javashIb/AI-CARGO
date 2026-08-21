@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 from functools import lru_cache
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -176,21 +177,70 @@ class Settings(BaseSettings):
         if os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
             object.__setattr__(self, "serverless", True)
 
-        url = self.database_url
-        for prefix in ("postgresql+asyncpg://", "postgres+asyncpg://"):
-            if url.startswith(prefix):
-                return
-        if url.startswith("postgres://"):
-            url = "postgresql+asyncpg://" + url[len("postgres://") :]
-        elif url.startswith("postgresql://"):
-            url = "postgresql+asyncpg://" + url[len("postgresql://") :]
-        else:
-            return
-        # Neon/Supabase append connection flags asyncpg does not accept as
-        # query parameters; they belong in connect_args and are set in db.py.
-        for flag in ("?sslmode=require", "&sslmode=require", "?ssl=true", "&ssl=true"):
-            url = url.replace(flag, "")
-        object.__setattr__(self, "database_url", url)
+        object.__setattr__(self, "database_url", _normalise_database_url(self.database_url))
+
+
+#: libpq connection flags that asyncpg does not accept as query parameters.
+#: TLS is re-established from `db.tls_connect_args()`, which is the one place
+#: that decides whether a host needs it.
+#:
+#: `channel_binding` is Neon's default and belongs here for the same reason as
+#: `sslmode`: asyncpg has no such keyword, and leaving it on the URL makes the
+#: driver reject the connection.
+LIBPQ_ONLY_PARAMS = frozenset(
+    {
+        "sslmode",
+        "ssl",
+        "channel_binding",
+        "sslcert",
+        "sslkey",
+        "sslrootcert",
+        "sslcrl",
+        "gssencmode",
+    }
+)
+
+
+def _normalise_database_url(url: str) -> str:
+    """Rewrite a provider's connection string into one asyncpg accepts.
+
+    Parsed rather than string-replaced. The previous version deleted the
+    literal `?sslmode=require`, which also deleted the `?` that began the
+    query string — so a Neon URL ending
+    `...?sslmode=require&channel_binding=require` collapsed into a *path* of
+    `neondb&channel_binding=require`, and the connection failed with
+    `InvalidCatalogNameError: database "neondb&channel_binding=require" does
+    not exist`. The error named the database, so it read as a wrong database
+    name rather than a mangled URL.
+
+    Everything the driver does understand is preserved, so a pgbouncer
+    endpoint's own parameters still reach it.
+    """
+    split = urlsplit(url)
+
+    driver = {
+        "postgres": "postgresql+asyncpg",
+        "postgresql": "postgresql+asyncpg",
+        "postgres+asyncpg": "postgres+asyncpg",
+        "postgresql+asyncpg": "postgresql+asyncpg",
+    }.get(split.scheme)
+    if driver is None:
+        # Some other dialect entirely; not ours to rewrite.
+        return url
+
+    # Keep every parameter the driver understands, drop only the libpq-only
+    # ones. Applied even when the URL already names the async driver — writing
+    # `postgresql+asyncpg://...?sslmode=require` by hand used to skip the
+    # stripping entirely and fail on connect.
+    kept = [
+        (key, value)
+        for key, value in parse_qsl(split.query, keep_blank_values=True)
+        if key.lower() not in LIBPQ_ONLY_PARAMS
+    ]
+
+    return urlunsplit(
+        (driver, split.netloc, split.path, urlencode(kept), split.fragment)
+    )
 
 
 #: The signing key shipped in the template. Anyone holding it can mint a token

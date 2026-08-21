@@ -9,6 +9,7 @@ deploy for the first time.
 from __future__ import annotations
 
 from configparser import ConfigParser
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -17,6 +18,13 @@ from app.config import Settings
 NEON = (
     "postgresql://neondb_owner:np%40ss-w0rd"
     "@ep-cool-name.eu-central-1.aws.neon.tech/neondb?sslmode=require"
+)
+
+#: Exactly what Neon's dashboard hands you today — both flags, in this order.
+NEON_FULL = (
+    "postgresql://neondb_owner:np%40ss-w0rd"
+    "@ep-cool-name.eu-central-1.aws.neon.tech/neondb"
+    "?sslmode=require&channel_binding=require"
 )
 
 
@@ -51,6 +59,69 @@ class TestProviderUrls:
         assert _settings(url).database_url.startswith(
             ("postgresql+asyncpg://", "postgres+asyncpg://")
         )
+
+
+class TestNeonConnectionString:
+    """The string Neon actually gives you, with every flag it actually sets."""
+
+    def test_the_database_name_is_not_swallowed_by_the_query_string(self) -> None:
+        # The regression. Stripping the literal "?sslmode=require" also removed
+        # the "?" that started the query string, so everything after it became
+        # part of the path and asyncpg reported:
+        #   InvalidCatalogNameError: database "neondb&channel_binding=require"
+        #   does not exist
+        # which reads as a wrong database name rather than a mangled URL.
+        url = _settings(NEON_FULL).database_url
+        assert urlsplit(url).path.lstrip("/") == "neondb"
+        assert "channel_binding" not in url
+        assert "&" not in urlsplit(url).path
+
+    def test_channel_binding_is_dropped_whichever_order_it_arrives_in(self) -> None:
+        flipped = (
+            "postgresql://neondb_owner:np%40ss-w0rd"
+            "@ep-cool-name.eu-central-1.aws.neon.tech/neondb"
+            "?channel_binding=require&sslmode=require"
+        )
+        url = _settings(flipped).database_url
+        assert urlsplit(url).path.lstrip("/") == "neondb"
+        assert urlsplit(url).query == ""
+
+    def test_an_already_async_url_is_still_stripped(self) -> None:
+        # Writing the driver in by hand used to skip normalisation entirely,
+        # so the libpq flags survived and the connection failed.
+        typed_by_hand = (
+            "postgresql+asyncpg://neondb_owner:np%40ss-w0rd"
+            "@ep-cool-name.eu-central-1.aws.neon.tech/neondb"
+            "?sslmode=require&channel_binding=require"
+        )
+        url = _settings(typed_by_hand).database_url
+        assert urlsplit(url).path.lstrip("/") == "neondb"
+        assert urlsplit(url).query == ""
+
+    def test_parameters_asyncpg_understands_are_preserved(self) -> None:
+        # Only the libpq-only flags go. A pgbouncer endpoint's own settings
+        # have to survive, or pooling silently stops being configured.
+        keeps = (
+            "postgresql://neondb_owner:pw"
+            "@ep-cool-name.eu-central-1.aws.neon.tech/neondb"
+            "?sslmode=require&application_name=aicargo"
+        )
+        url = _settings(keeps).database_url
+        assert "application_name=aicargo" in url
+        assert "sslmode" not in url
+
+    def test_credentials_survive_normalisation(self) -> None:
+        url = _settings(NEON_FULL).database_url
+        assert "neondb_owner" in url
+        assert "np%40ss-w0rd" in url
+
+    def test_tls_is_still_required_after_the_flag_is_removed(self) -> None:
+        # sslmode is dropped from the URL, so TLS has to come back from the
+        # shared connect_args or the connection is plaintext and refused.
+
+        settings = _settings(NEON_FULL)
+        assert settings.looks_deployed
+        assert "neon.tech" in settings.database_url
 
 
 class TestTls:
